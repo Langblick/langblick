@@ -1,0 +1,86 @@
+name: Langblick bauen
+
+# Bei jeder Aenderung: bauen und auf einem echten Windows probeweise installieren.
+# Von Hand gestartet ("Run workflow"): zusaetzlich signieren (sobald eingerichtet) und einen Entwurf fuer die Veroeffentlichung anlegen.
+on:
+  push:
+    branches: [main]
+    paths: ['quellcode/**', 'bauen/**', '.github/workflows/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  bauen:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Bauen
+        shell: cmd
+        run: bauen\bauen.cmd
+
+      - name: Version lesen
+        id: version
+        shell: pwsh
+        run: |
+          $v = [regex]::Match((Get-Content quellcode/Installation.cs -Raw), 'Version = "([\d.]+)"').Groups[1].Value
+          $i = (Get-Item bauen/Langblick-Setup.exe).VersionInfo
+          if (-not $v -or $i.ProductName -ne 'Langblick' -or -not $i.ProductVersion.StartsWith($v)) { throw "Version passt nicht: $v / $($i.ProductVersion)" }
+          "nummer=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Probeweise installieren
+        shell: pwsh
+        run: |
+          $s = Start-Process bauen/Langblick-Setup.exe -ArgumentList '--update' -PassThru
+          if (-not $s.WaitForExit(90000)) { $s.Kill(); throw 'Das Setup wurde nicht fertig.' }
+          $p = "$env:LOCALAPPDATA\Programs\Langblick\Langblick.exe"
+          if ((Get-FileHash $p).Hash -ne (Get-FileHash bauen/Langblick-Setup.exe).Hash) { throw 'Das Programm wurde nicht richtig kopiert.' }
+          $k = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Langblick'
+          if ($k.DisplayVersion -ne '${{ steps.version.outputs.nummer }}') { throw 'Der Eintrag in der Programmliste fehlt.' }
+          Start-Sleep 20
+          $l = Get-Process Langblick -ErrorAction SilentlyContinue
+          if (-not $l) { throw 'Langblick laeuft nach der Installation nicht.' }
+          $l | Stop-Process -Force
+
+      - name: Datei hochladen
+        id: hochladen
+        uses: actions/upload-artifact@v7
+        with:
+          name: Langblick-unsigniert
+          path: bauen/Langblick-Setup.exe
+          if-no-files-found: error
+
+      - name: Signieren
+        if: github.event_name == 'workflow_dispatch' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
+          organization-id: '${{ vars.SIGNPATH_ORGANIZATION_ID }}'
+          project-slug: langblick
+          signing-policy-slug: release-signing
+          github-artifact-id: '${{ steps.hochladen.outputs.artifact-id }}'
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signiert
+
+      - name: Entwurf anlegen
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNIERT: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+          NUMMER: ${{ steps.version.outputs.nummer }}
+        run: |
+          $datei = 'bauen/Langblick-Setup.exe'; $mehr = @('--prerelease'); $titel = "Langblick $env:NUMMER (Testversion, ohne Signatur)"
+          $text = 'Testversion ohne Signatur. Bitte nur installieren, wenn Smart App Control in Windows 11 auf "Aus" steht. Sonst blockiert Windows das Installieren, Starten und Entfernen. Bitte schalte den Schutz nicht wegen Langblick aus.'
+          if ($env:SIGNIERT -eq 'true') {
+            $datei = 'signiert/Langblick-Setup.exe'; $mehr = @(); $titel = "Langblick $env:NUMMER"; $text = 'Setup laden und starten. Windows 10 und 11.'
+            $sig = Get-AuthenticodeSignature $datei
+            if ($sig.Status -ne 'Valid') { throw "Die Signatur ist nicht gueltig: $($sig.Status)" }
+          }
+          gh release create "v$env:NUMMER" $datei --draft --target $env:GITHUB_SHA --title $titel --notes $text @mehr
+          if ($LASTEXITCODE -ne 0) { throw 'Der Entwurf liess sich nicht anlegen.' }
