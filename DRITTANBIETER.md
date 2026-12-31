@@ -8,4 +8,4 @@
 | akp02 | Beschreibung, wie das AJAZZ AKP02 angesprochen wird, der Code hier ist selbst geschrieben | MPL 2.0 | https://github.com/deonspengler/akp02 |
 | pd200x | Aufbau der USB-Pakete von Maono-Mikrofonen | MIT | https://github.com/advnpzn/pd200x |
 
-Wetterdaten: [Open-Meteo](https://open-meteo.com/), Lizenz CC BY 4.0.
+Wetterdaten: [Open-Meteo](https://open-meteo.com/), Lizenz CC BY 4.0. Regenradar: Datenbasis Deutscher Wetterdienst (DWD), Werte für deinen Ort gemittelt, abgerufen über [Bright Sky](https://brightsky.dev/).

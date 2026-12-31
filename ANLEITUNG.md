@@ -17,7 +17,7 @@ Du musst nicht alles lesen, such dir das passende Kapitel. Im Programm ist die A
 - [Musik und Musikvideos](#musik)
 - [Wetter und Regenwarnung](#wetter)
 - [Müllabfuhr](#muell)
-- [Termine, Timer und Nachrichten](#termine)
+- [Termine, Timer, E-Mails und Nachrichten](#termine)
 - [Feiertage und Geburtstage](#feste)
 - [Handy als Fernbedienung](#handy)
 - [WhatsApp und Akkustand aufs Display](#whatsapp)
@@ -54,10 +54,12 @@ Danach läuft Langblick im Hintergrund. Alles Weitere findest du über das **Aug
 Links stehen fünf Bereiche, oben die Reiter dazu. Änderungen gelten sofort, einen Speichern-Knopf gibt es nicht.
 
 - **Anzeige:** Ansicht, Aussehen, Eigene Ansicht, Wechseln, Helligkeit
-- **Inhalte:** Bilder, Haustier, Termine, Nachrichten, Feste
+- **Inhalte:** Bilder, Haustier, Termine, Nachrichten, Feste, E-Mails
 - **Wetter und Müll:** Wetter, Müllabfuhr
 - **Geräte:** 3D-Drucker, Druckkosten, Handy, Mikro, Solar
 - **System:** Allgemein, Warnungen, Extras
+
+Unter „System“, „Allgemein“ stellst du bei der Sprache auch ein, ob die Fenster dunkel, hell oder wie bei Windows sind.
 
 <a id="sprache"></a>
 
@@ -87,6 +89,26 @@ Unter „Eigene Ansicht“ bestimmst du für fünf Felder, was dort steht: Uhr, 
 
 Unter „Wechseln“ kannst du einstellen, dass bei einem Spiel im Vollbild von selbst die Spiele-Ansicht mit FPS und Temperaturen erscheint.
 
+Hält Langblick ein Programm fälschlich für ein Spiel, klick unter „Anzeige“, „Wechseln“ bei „Spiele“ auf den Knopf „… ist kein Spiel“. Umgekehrt geht es auch: Wird ein Spiel im Fenster nicht erkannt, klick kurz ins Spiel, wechsle zu Langblick und drück „… ist ein Spiel“.
+
+Die FPS misst Langblick selbst. Dafür muss die Messung eingebaut sein: „System“, dann „Extras“, bei „CPU-Temperatur und FPS“ auf „Einrichten …“. Fehlen die Zahlen nach einem Update, dort einmal „Neu einbauen“ klicken. Bei Spielen, die Vulkan oder OpenGL benutzen, hilft das Programm MSI Afterburner mit RivaTuner.
+
+### Guten-Morgen-Runde
+
+Benutzt du den PC morgens zum ersten Mal, zeigt das Display kurz einen Gruß, das Wetter, Termine von heute und neue E-Mails. Danach kommt deine Ansicht zurück. An- und ausschalten kannst du das unter „Anzeige“, „Wechseln“.
+
+### Rückblick nach dem Spielen
+
+Hast du länger als fünf Minuten im Vollbild gespielt und beendest das Spiel, zeigt das Display kurz Spielzeit, durchschnittliche FPS und die höchste Temperatur der Grafikkarte.
+
+### Sonne und Mond
+
+Diese Ansicht zeigt Mondphase, Sonnenaufgang und Sonnenuntergang für deinen Ort und wann die nächsten Sternschnuppen kommen. Alles wird auf deinem PC ausgerechnet.
+
+### Dein Jahr
+
+Langblick zählt mit, wie lange du spielst, druckst und Musik hörst und wie oft du dein Tier streichelst. Die Zahlen bleiben auf deinem PC. An Silvester kommt der Rückblick ab 18 Uhr von selbst. Unter „Anzeige“, „Wechseln“ kannst du das Zählen ausschalten oder die Zahlen löschen.
+
 <a id="zwei"></a>
 
 ## Zwei Displays
@@ -97,7 +119,7 @@ Sind ein upHere und ein AJAZZ angesteckt, zeigen erst beide dasselbe. Klick auf 
 
 ### Ein Display der Hersteller-Software überlassen
 
-Nimm unter System, „Extras“ den Haken bei dem Display weg. Langblick lässt es dann in Ruhe, und du kannst dort die Software vom Hersteller starten. Beende sie wieder, bevor du den Haken zurücksetzt. Bleibt das Display schwarz, hilft kurz abziehen und wieder anstecken.
+Schalte unter System, „Extras“ das Display aus. Langblick lässt es dann in Ruhe, und du kannst dort die Software vom Hersteller starten. Beende sie wieder, bevor du es wieder einschaltest. Bleibt das Display schwarz, hilft kurz abziehen und wieder anstecken.
 
 <a id="drehen"></a>
 
@@ -114,8 +136,19 @@ Jeder Klick dreht um 90 Grad weiter: quer, hochkant, quer auf dem Kopf, hochkant
 *So kommst du hin: Anzeige, dann „Aussehen“ oder „Helligkeit“*
 
 - Unter „Aussehen“ wählst du die Farbe. „Eigene Farbe …“ ganz unten öffnet eine Farbauswahl.
+- Bei „Große Uhr“ wählst du Uhr, 12 oder 24 Stunden und die Farbe. Jede Uhr merkt sich ihre eigene.
 - Unter „Helligkeit“ stellst du ein, wie hell das Display ist.
 - „Nachts dunkler machen oder ausschalten“ dimmt das Display in der Zeit, die du festlegst.
+
+### Große Uhr
+
+Unter „Aussehen“ suchst du dir aus, wie die große Uhr aussieht: digital, Bahnhofsuhr, edel in Gold, klassisch mit 24-Stunden-Ring, Radiowecker, Klappziffern, Haustier-Uhr, Uhr in Worten oder Leuchtringe. Sonne und Mond im Zifferblatt zeigen, ob gerade Tag oder Nacht ist.
+
+Daneben stellst du um zwischen 24 Stunden (20:15) und 12 Stunden mit AM und PM (8:15 PM). Das gilt für alle Ansichten.
+
+### Start
+
+Startest du Langblick selbst, läuft eine kurze Animation auf den Displays und am Monitor, dazu eine kleine Melodie. Startet Windows das Programm von allein, bleibt es am Monitor still. Unter „System“, „Allgemein“ kannst du alles einzeln ausschalten.
 
 <a id="einfach"></a>
 
@@ -123,9 +156,9 @@ Jeder Klick dreht um 90 Grad weiter: quer, hochkant, quer auf dem Kopf, hochkant
 
 *So kommst du hin: Anzeige, dann „Aussehen“*
 
-Setz den Haken bei „Große Schrift und ein einfaches Fenster mit wenigen Knöpfen“. Uhr, Wetter und Termine erscheinen dann riesig, und beim nächsten Öffnen kommt ein Fenster mit wenigen großen Knöpfen.
+Schalte „Große Schrift und ein einfaches Fenster mit wenigen Knöpfen“ ein. Uhr, Wetter und Termine erscheinen dann riesig, und beim nächsten Öffnen kommt ein Fenster mit wenigen großen Knöpfen.
 
-**Zurück:** Im einfachen Fenster auf „Alle Einstellungen zeigen“ klicken und den Haken wieder wegnehmen.
+**Zurück:** Im einfachen Fenster auf „Alle Einstellungen zeigen“ klicken und es wieder ausschalten.
 
 <a id="bilder"></a>
 
@@ -146,6 +179,26 @@ Am schärfsten werden Bilder mit 1920 × 462 Punkten, hochkant 462 × 1920. Lass
 
 Such dir Katze, Hund, Hase, Pinguin oder Drache aus und gib dem Tier einen Namen. Es schläft von 22 bis 7 Uhr, tanzt bei Musik, schwitzt bei Hitze im PC und nimmt bei Regen einen Schirm. Mit „Streicheln“ und „Leckerli geben“ freut es sich.
 
+### Ein Zuhause einrichten
+
+Jedes Streicheln und jedes Leckerli bringt ein Herz, höchstens 20 am Tag. Ein fertiger Druck bringt 3. Mit den Herzen holst du deinem Tier ein Körbchen, einen Ball, einen Teich und mehr. Öffne dafür „Haustier“ und klicke auf „Zuhause einrichten“. Bei zwei Displays wählst du, wo etwas steht. Es geht nie etwas verloren.
+
+### Kunststücke
+
+Je öfter du dein Haustier streichelst und fütterst, desto mehr Kunststücke lernt es. Es zeigt sie nach dem Streicheln, ab und zu von allein oder über „Kunststück zeigen“. Es verlernt nichts, und es ist nie traurig oder krank, wenn du mal keine Zeit hast.
+
+### Das Haustier bringt Post
+
+Kommt eine neue E-Mail, läuft dein Haustier mit einem Brief ins Bild. Steht die Müllabfuhr an, bringt es die passende Tonne mit. An Silvester und Geburtstagen trägt es einen Partyhut, an Nikolaus und Weihnachten eine Mütze. Magst du das nicht, schalte „Bringt neue E-Mails und erinnert an die Mülltonne“ aus, dann kommen die Meldungen als einfacher Text.
+
+### Haustier und Musik
+
+In der Haustier-Ansicht und der Musik-Ansicht wählst du unter „Inhalte“, „Haustier“, was bei laufender Musik zu sehen ist: das tanzende Tier, die Musik mit gelegentlichem Tierbesuch oder nur die Musik.
+
+### Zwei Displays, ein Haustier
+
+Hast du zwei Displays getrennt eingestellt, wandert dein Tier von einem zum anderen. Zeigt nur eins davon das Haustier, kommt es auf dem anderen ab und zu kurz zu Besuch. Unter „Inhalte“, „Haustier“ stellst du ein, ob Display 2 rechts oder links steht, oder schaltest es aus.
+
 <a id="musik"></a>
 
 ## Musik und Musikvideos
@@ -164,9 +217,11 @@ Läuft dazu ein Video, zum Beispiel bei YouTube, zeigt die Musik-Ansicht es mit 
 2.  Ort oder Postleitzahl eintippen und auf „Suchen“ klicken. Das geht für Deutschland, Österreich und die Schweiz, Ortsnamen auch weltweit.
 3.  Den richtigen Ort in der Liste anklicken und übernehmen.
 
-Der Ort wird nur für Wetter und Regenwarnung gebraucht. Er bleibt auf deinem PC und geht nur an den Wetterdienst Open-Meteo, bei der Suche nach einer Postleitzahl auch an das Verzeichnis OpenPLZ. Die Macher von Langblick bekommen ihn nicht. Ohne Ort läuft alles andere trotzdem.
+Der Ort wird nur für Wetter und Regenwarnung gebraucht. Er bleibt auf deinem PC und geht nur an den Wetterdienst Open-Meteo und für das Regenradar, auf etwa einen Kilometer gerundet, an Bright Sky (Daten vom Deutschen Wetterdienst), bei der Suche nach einer Postleitzahl auch an das Verzeichnis OpenPLZ. Die Macher von Langblick bekommen ihn nicht. Ohne Ort läuft alles andere trotzdem.
 
-Mit „Bescheid sagen, bevor es regnet“ meldet sich das Display bis zu 45 Minuten vorher. „Lebendes Wetter“ lässt den Himmel passend zum echten Wetter ziehen.
+Bei „Temperaturen zeigen in“ kannst du Fahrenheit wählen, nur fürs Wetter oder auch für CPU und Grafikkarte. Der Wind steht dann in mph. Düse und Druckbett vom 3D-Drucker stellst du getrennt ein, unter „Geräte“ beim 3D-Drucker.
+
+Mit „Bescheid sagen, bevor es regnet“ meldet sich das Display rechtzeitig, ob 15, 30, 45 oder 60 Minuten vorher, suchst du dir aus. In Deutschland kommen die Daten vom Regenradar, woanders aus der Wettervorhersage, die ist ungenauer. Bei „Warnen“ stellst du ein, ab wann es zählt: schon bei Niesel, normal oder nur bei richtigem Regen. Solange es regnet, zeigt ein kleines Schild „REGEN BIS …“. „Lebendes Wetter“ lässt den Himmel passend zum echten Wetter ziehen.
 
 <a id="muell"></a>
 
@@ -186,13 +241,17 @@ Im neuen Jahr brauchst du meistens eine neue Datei. Bietet deine Stadt einen Abo
 
 Trag bei jeder Tonne ein, wie oft sie geholt wird und wann der nächste Termin ist. Verschiebungen durch Feiertage kennt Langblick dann aber nicht.
 
+### Eigene Namen und Farben
+
+Klick auf das farbige Kästchen, um die Farbe zu ändern, und schreib daneben den Namen, der bei dir auf der Tonne steht. Leerst du das Feld, kommt der alte Name zurück. Das gilt auch für die Kalenderdatei: Steht dort zum Beispiel „Recycling Bin“, nenn eine Tonne „Recycling“, dann bekommt sie die gewählte Farbe.
+
 Am Abend vorher erscheint die Erinnerung. Mit „Steht draußen“ ist sie erledigt.
 
 <a id="termine"></a>
 
-## Termine, Timer und Nachrichten
+## Termine, Timer, E-Mails und Nachrichten
 
-*So kommst du hin: Inhalte, dann „Termine“ oder „Nachrichten“*
+*So kommst du hin: Inhalte, dann „Termine“, „E-Mails“ oder „Nachrichten“*
 
 ### Google-Kalender
 
@@ -209,6 +268,38 @@ Wer diese Adresse kennt, kann deinen Kalender lesen. Gib sie nicht weiter.
 
 Ein Klick auf 5, 10, 15, 30 oder 60 Minuten genügt. Die Restzeit steht als kleines Schild auf jeder Ansicht.
 
+### E-Mails
+
+Unter „Inhalte“, „E-Mails“ zeigt Langblick, wie viele ungelesene E-Mails du hast, dazu Absender und Betreff der neuesten. Es liest nur mit und verändert nichts im Postfach.
+
+- **Postfach direkt:** „Postfach hinzufügen …“, Adresse und Passwort eintragen, „Prüfen und speichern“. Bei GMX, WEB.DE und freenet musst du den Abruf (POP3/IMAP) vorher auf deren Webseite einschalten. Bei Gmail, iCloud und Yahoo brauchst du ein App-Passwort, bei T-Online das „Passwort für E-Mail-Programme“.
+- **Klassisches Outlook:** Haken setzen, fertig. Outlook muss dabei laufen. Mit dem neuen Outlook geht das nicht.
+- **Outlook.com und Hotmail** gehen nur über das klassische Outlook.
+
+Mit dem Auge neben dem Feld kannst du dein Passwort beim Eintippen ansehen. Ist die Feststelltaste an, erscheint eine Warnung. Das Passwort bleibt verschlüsselt auf deinem PC und geht nur an deinen E-Mail-Anbieter. Sollen andere nicht mitlesen, wähl „Nur die Anzahl zeigen“. Wird die Anmeldung abgelehnt, probiert Langblick es nicht ständig neu, damit dein Postfach nicht gesperrt wird.
+
+### Gmail einrichten
+
+Das normale Google-Passwort geht hier nicht. Du brauchst ein App-Passwort, das nur für Langblick gilt:
+
+1.  Im Browser **myaccount.google.com** öffnen und anmelden.
+2.  Unter „Sicherheit“ prüfen, ob die Bestätigung in zwei Schritten an ist. Ohne sie gibt es kein App-Passwort.
+3.  Oben in der Suche „App-Passwörter“ eingeben und die Seite öffnen.
+4.  Einen Namen eintragen, zum Beispiel „Langblick“, und auf „Erstellen“ klicken.
+5.  Den Code mit 16 Buchstaben kopieren. Google zeigt ihn nur einmal.
+6.  In Langblick „Postfach hinzufügen …“, deine Gmail-Adresse und den Code als Passwort ohne Leerzeichen eintragen.
+
+Behandle den Code wie ein Passwort. Auf derselben Google-Seite kannst du ihn jederzeit löschen. Fehlt der Punkt „App-Passwörter“, ist meistens die Bestätigung in zwei Schritten aus. Bei manchen Firmen- und Schulkonten ist er gesperrt.
+
+### GMX und WEB.DE einrichten
+
+1.  Im Browser anmelden und das Postfach öffnen.
+2.  „Einstellungen“ anklicken, dann „POP3/IMAP Abruf“.
+3.  Den Haken bei „POP3 und IMAP Zugriff erlauben“ setzen und speichern.
+4.  In Langblick „Postfach hinzufügen …“, Adresse und Passwort eintragen.
+
+Meldest du dich dort mit einem zusätzlichen Code an, brauchst du ein „anwendungsspezifisches Passwort“ aus den Sicherheitseinstellungen des Anbieters. Kommt später plötzlich „Anmeldung abgelehnt“, prüf den Haken noch einmal, denn der Zugriff kann nach langer Pause wieder ausgeschaltet sein.
+
 ### Nachrichten
 
 Wähl eine Quelle aus. Mit „Eigene Adresse“ geht jeder RSS-Link.
@@ -219,7 +310,7 @@ Wähl eine Quelle aus. Mit „Eigene Adresse“ geht jeder RSS-Link.
 
 *So kommst du hin: Inhalte, dann „Feste“*
 
-An Festtagen schmückt sich das Display, und an Silvester gibt es Countdown und Feuerwerk. Geburtstage trägst du einzeln pro Zeile ein, zum Beispiel `24.05. Mama`. Mit „Ausprobieren“ siehst du alles sofort.
+An Festtagen schmückt sich das Display, und an Silvester gibt es Countdown und Feuerwerk: ab 18 Uhr als Schild unten rechts, ab 23:50 Uhr groß auf dem ganzen Display (beim Zocken erst in der letzten Minute) und nach Mitternacht zehn Minuten Feuerwerk. Die Nachtabschaltung wartet so lange. Geburtstage trägst du einzeln pro Zeile ein, zum Beispiel `24.05. Mama`. Mit „Ausprobieren“ siehst du alles sofort.
 
 <a id="handy"></a>
 
@@ -278,7 +369,11 @@ Nur wenn der LAN-Modus für dich nicht geht. Klick auf „Über die Cloud …“
 
 ### Druckkosten
 
-Unter „Druckkosten“ trägst du Strompreis, Watt und Filamentpreis ein. Die Kosten erscheinen im Feld „Druckkosten“ der eigenen Ansicht und sind geschätzt.
+Unter „Druckkosten“ trägst du Strompreis, Watt und Filamentpreis ein. Die Kosten erscheinen im Feld „Druckkosten“ der eigenen Ansicht und sind geschätzt. Dort wählst du auch die Währung. Umgerechnet wird nichts, trag die Preise also in deiner Währung ein.
+
+### Bild vom Druck
+
+Bist du über die Anycubic-Cloud verbunden und liefert sie ein Bild vom Modell, siehst du es beim Drucken: unten schon farbig, oben noch grau, passend zum Fortschritt.
 
 <a id="mikro"></a>
 
@@ -315,6 +410,10 @@ Das ist freiwillig. Alles andere läuft auch ohne.
 *So kommst du hin: System, dann „Warnungen“*
 
 Das Display meldet sich, wenn CPU oder Grafikkarte zu heiß werden, die Festplatte fast voll ist, das Internet ausfällt oder ein Programm den PC bremst. Jede Warnung kannst du einzeln abschalten. Die Ansicht „Was bremst?“ zeigt, welche Programme gerade am meisten brauchen.
+
+### Lichtsignal für Schwerhörige
+
+Wer schlecht hört, bekommt wichtige Meldungen als Licht: Das ganze Display leuchtet ein paar Sekunden langsam auf und ab, mit Symbol und großer Schrift, auf Wunsch auch der Rand der Monitore. Einschalten kannst du es unter „System“, „Warnungen“ und dort auswählen, wofür: Timer, fertiger Druck, Nachrichten oder Warnungen. Im Nachtmodus leuchtet nur der Timer. Verlass dich bei Gefahr nicht darauf: Es ersetzt keinen Rauchmelder.
 
 <a id="solar"></a>
 
@@ -358,6 +457,16 @@ Im Programm „Virtual Driver Control“ auf „Uninstall“ (= entfernen) klick
 
 ## Updates und Sicherung
 
+Hat das Auge neben der Uhr einen gelben Punkt, liegt ein Update bereit. Danach zeigt dir ein Fenster, was neu ist. Du findest es auch unter „System“, „Was ist neu?“.
+
+### Updates automatisch installieren
+
+Unter „System“ wählst du, wann neue Versionen kommen: auf Knopfdruck, gleich oder später, wenn du fünf Minuten nicht am PC bist. Läuft ein Spiel, ein Timer oder ein Druck, wartet Langblick, bis das fertig ist. Die Displays sind dabei kurz dunkel. Danach sagt dir eine kleine Meldung Bescheid.
+
+### Zurück zur vorigen Version
+
+Gefällt dir ein Update nicht oder klappt etwas nicht, geh auf „System“ und klick bei „Hilfe“ auf „Zurück zu Version …“. Einstellungen, Bilder und Anmeldungen bleiben. Den Knopf gibt es erst nach dem ersten Update.
+
 Langblick sucht zweimal am Tag nach neuen Versionen und meldet sich auf dem Display und unten rechts. Installiert wird erst, wenn du klickst. Deine Einstellungen bleiben erhalten. Die Suche kannst du unter System, „Allgemein“ abschalten.
 
 Unter System, „Allgemein“ kannst du deine Einstellungen sichern und auf einem anderen PC wieder laden. Passwörter, Codes und Kalender-Adressen sind in der Sicherung nicht enthalten, die trägst du dort neu ein.
@@ -399,7 +508,7 @@ Nach dem Start dauert es ein paar Sekunden. Unter Geräte, „Mikro“ steht, we
 
 ### Es klappt immer noch nicht
 
-Klick unter System, „Allgemein“ auf „Diagnose kopieren“, solange der Fehler da ist. Füg den Text auf der [Projektseite](https://github.com/Langblick/langblick/issues) in eine neue Meldung ein und schreib dazu, was du gemacht hast. Lies ihn vorher kurz durch, denn dort ist alles öffentlich.
+Klick unter System, „Allgemein“ auf „Fehler melden“, solange der Fehler da ist. Füg den Text auf der [Projektseite](https://github.com/Langblick/langblick/issues) in eine neue Meldung ein und schreib dazu, was du gemacht hast. Lies ihn vorher kurz durch, denn dort ist alles öffentlich.
 
 <a id="weg"></a>
 

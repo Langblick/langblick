@@ -2,7 +2,7 @@
 
 [Deutsch](README.md) · **English**
 
-Free Windows program for the USB displays **upHere D92** and **AJAZZ AKP02** (9.2 inch, 1920 × 462), in English and German. It shows weather, phone messages, music, PC values, 3D prints, bin collection and more, in landscape or portrait. A pet can live in the display, and a simple mode shows everything in huge letters.
+Free Windows program for the USB displays **upHere D92** and **AJAZZ AKP02** (9.2 inch, 1920 × 462), in English, German and Polish (draft). It shows weather, phone messages, music, PC values, 3D prints, bin collection and more, in landscape or portrait. A pet can live in the display, and a simple mode shows everything in huge letters.
 
 ![Custom view with clock, weather, events and PC values](bilder/eigene.webp)
 
@@ -17,11 +17,13 @@ The pictures show the German version. You can switch the language in the program
 | | |
 | --- | --- |
 | **Weather** with a moving sky over your town | ![Weather view with drifting clouds](bilder/wetter.webp) |
-| **Pet** that dances to your music | ![A cat walks across a meadow](bilder/tier.webp) |
+| **Pet** that dances to your music. You furnish its home | ![A cat walks through its garden with a little house and a pond](bilder/tier.webp) |
+| **Nine clocks**, digital or with hands | ![Golden clock with hands](bilder/zeiger.webp) |
+| **Sun and moon** for your location | ![Moon phase and path of the sun](bilder/mond.webp) |
 | **Messages** from your Android phone | ![Message from Lena](bilder/nachricht.webp) |
 | **3D print** with time left and temperatures | ![Print view at 63 percent](bilder/druck.webp) |
 | **Bin collection** the evening before | ![Paper bin is collected tomorrow](bilder/tonne.webp) |
-| **Rain warning** up to 45 minutes ahead | ![Rain in about 25 minutes](bilder/regen.webp) |
+| **Rain warning** up to 60 minutes ahead | ![Rain in about 25 minutes](bilder/regen.webp) |
 | **Games** with FPS and a hint when your mic is muted | ![Games view with a red border](bilder/spiel.webp) |
 | **Music** with title, cover and video | ![Music view](bilder/musik.webp) |
 | **Simple mode** in huge letters | ![Time and weather in very large letters](bilder/einfach.webp) |
@@ -57,7 +59,7 @@ GitHub builds the files under “Releases” automatically with `.github/workflo
 
 ## Report a problem
 
-Under [Issues](https://github.com/Langblick/langblick/issues), in English or German. In Langblick, “System” has a “Copy diagnostics” button. Please read the text through before you paste it, everything here is public. Passwords and addresses with a secret code don't belong here.
+Under [Issues](https://github.com/Langblick/langblick/issues), in English or German. In Langblick, “System” has a “Report a problem” button. Please read the text through before you paste it, everything here is public. Passwords and addresses with a secret code don't belong here.
 
 ## Privacy
 
@@ -66,10 +68,12 @@ Langblick collects nothing about you and needs no account. Your settings stay on
 | Where | What for | Can be turned off |
 | --- | --- | --- |
 | Open-Meteo | weather and rain, sends the location you set | set no location |
+| Bright Sky | rain radar in Germany, sends your location rounded to about one kilometre | set no location |
 | OpenPLZ | finds the town for a postcode, only when you search for one | enter the name of the town instead |
 | GitHub | looks for new versions, twice a day | yes, under “System” |
 | Cloudflare and Google | check whether the internet works | yes, under “Warnings” |
-| Your news source | headlines, preset is Tagesschau (German news) | choose another source |
+| Your email provider | only if you add a mailbox: address and password, to count and show unread emails | remove the mailbox |
+| Your news source | headlines, preset is Sky News, in German Tagesschau | choose another source |
 | Anycubic | only if you connect your printer through the cloud | yes, with “Disconnect” |
 | Your calendars | only if you enter them | yes |
 

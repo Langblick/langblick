@@ -2,7 +2,7 @@
 
 **Deutsch** · [English](README.en.md)
 
-Kostenloses Programm für die USB-Displays **upHere D92** und **AJAZZ AKP02** (9,2 Zoll, 1920 × 462), auf Deutsch und Englisch. Es zeigt Wetter, Nachrichten vom Handy, Musik, PC-Werte, 3D-Druck, Müllabfuhr und mehr, quer oder hochkant. Im Display wohnt auf Wunsch ein Haustier, und ein einfacher Modus zeigt alles in riesiger Schrift.
+Kostenloses Programm für die USB-Displays **upHere D92** und **AJAZZ AKP02** (9,2 Zoll, 1920 × 462), auf Deutsch, Englisch und Polnisch (Testfassung). Es zeigt Wetter, Nachrichten vom Handy, Musik, PC-Werte, 3D-Druck, Müllabfuhr und mehr, quer oder hochkant. Im Display wohnt auf Wunsch ein Haustier, und ein einfacher Modus zeigt alles in riesiger Schrift.
 
 ![Eigene Ansicht mit Uhr, Wetter, Terminen und PC-Werten](bilder/eigene.webp)
 
@@ -15,11 +15,13 @@ Kostenloses Programm für die USB-Displays **upHere D92** und **AJAZZ AKP02** (9
 | | |
 | --- | --- |
 | **Wetter** mit bewegtem Himmel über deinem Ort | ![Wetteransicht mit ziehenden Wolken](bilder/wetter.webp) |
-| **Haustier**, das zu deiner Musik tanzt | ![Eine Katze spaziert über eine Wiese](bilder/tier.webp) |
+| **Haustier**, das zu deiner Musik tanzt. Sein Zuhause richtest du selbst ein | ![Eine Katze spaziert durch ihren Garten mit Häuschen und Teich](bilder/tier.webp) |
+| **Neun Uhren**, digital oder mit Zeigern | ![Goldene Uhr mit Zeigern](bilder/zeiger.webp) |
+| **Sonne und Mond** für deinen Ort | ![Mondphase und Sonnenbogen](bilder/mond.webp) |
 | **Nachrichten** vom Android-Handy | ![Nachricht von Lena](bilder/nachricht.webp) |
 | **3D-Druck** mit Restzeit und Temperaturen | ![Druckansicht mit 63 Prozent](bilder/druck.webp) |
 | **Müllabfuhr** am Abend vorher | ![Papiertonne wird morgen abgeholt](bilder/tonne.webp) |
-| **Regenwarnung** bis zu 45 Minuten vorher | ![Regen in etwa 25 Minuten](bilder/regen.webp) |
+| **Regenwarnung** bis zu 60 Minuten vorher | ![Regen in etwa 25 Minuten](bilder/regen.webp) |
 | **Spiele** mit FPS und Hinweis, wenn das Mikro stumm ist | ![Spieleansicht mit rotem Rand](bilder/spiel.webp) |
 | **Musik** mit Titel, Cover und Video | ![Musikansicht](bilder/musik.webp) |
 | **Einfacher Modus** in riesiger Schrift | ![Uhrzeit und Wetter sehr groß](bilder/einfach.webp) |
@@ -59,7 +61,7 @@ Wie alles geht, steht in der [Anleitung](ANLEITUNG.md). Sie ist auch im Programm
 
 ## Fehler melden
 
-Unter [Issues](https://github.com/Langblick/langblick/issues), gern auf Deutsch. In Langblick gibt es unter „System“ den Knopf „Diagnose kopieren“. Bitte vor dem Einfügen kurz durchlesen, hier ist alles öffentlich. Passwörter und Adressen mit geheimem Code gehören nicht hierher.
+Unter [Issues](https://github.com/Langblick/langblick/issues), gern auf Deutsch. In Langblick gibt es unter „System“ den Knopf „Fehler melden“. Bitte vor dem Einfügen kurz durchlesen, hier ist alles öffentlich. Passwörter und Adressen mit geheimem Code gehören nicht hierher.
 
 ## Datenschutz
 
@@ -68,10 +70,12 @@ Langblick sammelt nichts über dich und braucht kein Konto. Deine Einstellungen 
 | Wohin | Wofür | Abschaltbar |
 | --- | --- | --- |
 | Open-Meteo | Wetter und Regen, übertragen wird dein eingestellter Ort | keinen Ort einstellen |
+| Bright Sky | Regenradar in Deutschland, übertragen wird dein Ort, auf etwa einen Kilometer gerundet | keinen Ort einstellen |
 | OpenPLZ | Ort zur Postleitzahl finden, nur wenn du danach suchst | Ortsnamen statt Postleitzahl eingeben |
 | GitHub | Suche nach neuen Versionen, zweimal am Tag | ja, unter „System“ |
 | Cloudflare und Google | prüfen, ob das Internet funktioniert | ja, unter „Warnungen“ |
-| Deine Nachrichtenquelle | Schlagzeilen, voreingestellt ist die Tagesschau | andere Quelle wählbar |
+| Dein E-Mail-Anbieter | nur wenn du ein Postfach einträgst: Adresse und Passwort, zum Zählen und Anzeigen ungelesener Mails | Postfach entfernen |
+| Deine Nachrichtenquelle | Schlagzeilen, voreingestellt ist die Tagesschau, auf Englisch Sky News | andere Quelle wählbar |
 | Anycubic | nur, wenn du deinen Drucker über die Cloud verbindest | ja, mit „Trennen“ |
 | Deine Kalender | nur, wenn du sie einträgst | ja |
 
