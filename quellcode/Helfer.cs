@@ -9,27 +9,83 @@ using System.Net;
 using System.Runtime.InteropServices;
 using System.Threading;
 
+// Celsius oder Fahrenheit. Gerechnet und gespeichert wird immer in Celsius, umgerechnet erst beim Anzeigen.
+static class Mass
+{
+    // Der Drucker meldet immer Celsius, unabhaengig vom Slicer
+    static int druck = -1; public static bool DruckF { get { if (druck < 0) druck = Store.B("DruckerFahrenheit", false) ? 1 : 0; return druck == 1; } set { druck = value ? 1 : 0; Store.SetB("DruckerFahrenheit", value); } }
+    public static double Duese(double c) { return DruckF ? F(c) : c; }
+    public static readonly string[] Namen = { Sp.T("Celsius (\u00b0C)", "Celsius (\u00b0C)"), Sp.T("Fahrenheit (\u00b0F) nur beim Wetter", "Fahrenheit (\u00b0F) for weather only"), Sp.T("Fahrenheit (\u00b0F) \u00fcberall", "Fahrenheit (\u00b0F) everywhere") };
+    static int art = -1; public static event Action Neu;
+    // Ohne eigene Wahl: Fahrenheit beim Wetter nur, wenn Windows auf USA eingestellt ist
+    public static int Art { get { if (art < 0) { int d = 0; try { if (RegionInfo.CurrentRegion.TwoLetterISORegionName == "US") d = 1; } catch (ArgumentException) { } art = Math.Max(0, Math.Min(2, Store.I("Einheit", d))); } return art; } set { Store.SetI("Einheit", value); art = value; if (Neu != null) Neu(); } }
+    public static bool PcF { get { return Art == 2; } }
+    static double F(double c) { return c * 1.8 + 32; }
+    public static double Aussen(double c) { return Art > 0 ? F(c) : c; }
+    public static double PcWert(double c) { return PcF ? F(c) : c; }
+    public static string Pc(double c) { return PcWert(c).ToString("0") + (PcF ? " \u00b0F" : " \u00b0C"); }
+    public static string Wind(double kmh) { return Art > 0 ? (kmh * 0.621371).ToString("0") + " mph" : kmh.ToString("0") + " km/h"; }
+}
+
+// Waehrung fuer die Druckkosten. Es wird nichts umgerechnet, nur das Zeichen und die Beschriftung wechseln.
+static class Geld
+{
+    static readonly string[][] Liste =
+    {
+        new[] { "EUR", "\u20ac", "Euro (\u20ac)", "Euro (\u20ac)", "Cent", "cents" }, new[] { "USD", "$", "Dollar ($)", "Dollar ($)", "Cent", "cents" }, new[] { "GBP", "\u00a3", "Pfund (\u00a3)", "Pound (\u00a3)", "Pence", "pence" }, new[] { "CHF", "CHF", "Franken (CHF)", "Franc (CHF)", "Rappen", "centimes" },
+        new[] { "PLN", "z\u0142", "Zloty (z\u0142)", "Zloty (z\u0142)", "Groszy", "groszy" }, new[] { "CZK", "K\u010d", "Tschechische Krone (K\u010d)", "Czech koruna (K\u010d)", "Heller", "haler" }, new[] { "SEK", "kr", "Krone (kr)", "Krone/krona (kr)", "\u00d6re", "\u00f8re" }
+    };
+    public static readonly string[] Namen = Liste.Select(delegate(string[] z) { return Sp.T(z[2], z[3]); }).ToArray(); static int art = -1;
+    static int Land() { try { string l = RegionInfo.CurrentRegion.ISOCurrencySymbol; if (l == "NOK" || l == "DKK") l = "SEK"; if (l == "CAD" || l == "AUD" || l == "NZD") l = "USD"; return Math.Max(0, Array.FindIndex(Liste, delegate(string[] z) { return z[0] == l; })); } catch (ArgumentException) { return 0; } }
+    public static int Art { get { if (art < 0) art = Math.Max(0, Math.Min(Liste.Length - 1, Store.I("Waehrung", Land()))); return art; } set { art = value; Store.SetI("Waehrung", value); } }
+    public static string Zeichen { get { return Liste[Art][1]; } } public static string Klein { get { return Sp.T(Liste[Art][4], Liste[Art][5]); } }
+}
+
 static class Schauer
 {
-    public class Slot { public DateTime From; public double Wet; public bool Snow; } static volatile List<Slot> slots = new List<Slot>(); static DateTime got = DateTime.MinValue; public static volatile string Error = "";
+    public class Slot { public DateTime From; public double Wet, Min = 15; public bool Snow; } static volatile List<Slot> slots = new List<Slot>(); static volatile int sure; public static volatile string Quelle = ""; static DateTime got = DateTime.MinValue; public static volatile string Error = "";
     public static List<Slot> Parse(string json)
     {
         var m = Net.D(Net.Json(json), "minutely_15"); var t = (object[])Net.V(m, "time"); var p = (object[])Net.V(m, "precipitation"); var s = Net.V(m, "snowfall") as object[]; var l = new List<Slot>();
         // Die Menge gilt jeweils fuer die 15 Minuten davor
         for (int i = 0; i < t.Length; i++) { double mm = p[i] == null ? 0 : Net.N(p[i]), sn = s == null || s[i] == null ? 0 : Net.N(s[i]); l.Add(new Slot { From = DateTime.ParseExact((string)t[i], "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture).AddMinutes(-15), Wet = Math.Max(mm, sn), Snow = sn > 0 && sn >= mm * 0.5 }); } return l;
     }
-    static bool Wet(Slot s) { return s.Wet >= 0.1; }
+    // Ein paar Tropfen zaehlen nicht: Modell ab 0,2 mm je Viertelstunde, Radar ab 0,04 mm je 5 Minuten (etwa ein halber Millimeter pro Stunde)
+    // Drei Stufen: schon bei Niesel, normal, nur bei richtigem Regen (Radar ab 0,15 mm je 5 Minuten, das sind knapp 2 mm pro Stunde)
+    public static readonly string[] Stufen = { Sp.T("schon bei Niesel", "even for drizzle"), Sp.T("normal", "normal"), Sp.T("nur bei richtigem Regen", "only for real rain") }; static int stufe = -1; public static int Stufe { get { if (stufe < 0) stufe = Math.Max(0, Math.Min(2, Store.I("RegenStufe", 1))); return stufe; } set { stufe = value; Store.SetI("RegenStufe", value); Marks.Kick = true; } }
+    static readonly double[] jeRadar = { 0.015, 0.04, 0.15 }, jeModell = { 0.1, 0.2, 0.5 };
+    static bool Wet(Slot s) { return s.Wet >= (s.Min < 10 ? jeRadar : jeModell)[Stufe]; }
+    // Der DWD misst mit Radar und rechnet zwei Stunden voraus, aber nur fuer Deutschland und den Rand. Ausserhalb liefert er immer 0, deshalb der Kasten.
+    public static bool Land(string lat, string lon) { double a, o; var i = CultureInfo.InvariantCulture; return double.TryParse(lat, NumberStyles.Float, i, out a) && double.TryParse(lon, NumberStyles.Float, i, out o) && a > 47.2 && a < 55.1 && o > 5.8 && o < 15.1; }
+    public static List<Slot> Radar(string json, DateTime now, bool cold)
+    {
+        var d = Net.Json(json) as Dictionary<string, object>; var all = (object[])Net.V(d, "radar"); var at = Net.D(d, "latlon_position"); int cx = (int)Math.Round(Net.N(Net.V(at, "x"))), cy = (int)Math.Round(Net.N(Net.V(at, "y"))); var l = new List<Slot>();
+        foreach (Dictionary<string, object> b in all)
+        {
+            var g = (object[])Net.V(b, "precipitation_5"); double sum = 0; int n = 0; for (int y = Math.Max(0, cy - 1); y <= cy + 1 && y < g.Length; y++) { var z = (object[])g[y]; for (int x = Math.Max(0, cx - 1); x <= cx + 1 && x < z.Length; x++) { sum += Net.N(z[x]); n++; } }
+            if (n == 0) throw new Exception("Radar ohne Werte"); l.Add(new Slot { From = DateTimeOffset.Parse((string)Net.V(b, "timestamp"), CultureInfo.InvariantCulture).LocalDateTime.AddMinutes(-5), Wet = sum / n / 100, Min = 5, Snow = cold });
+        }
+        if (l.Count < 6 || l[l.Count - 1].From < now.AddMinutes(40)) throw new Exception("Radar zu alt"); return l;
+    }
     // Minuten bis zum naechsten Regen: 0 = regnet jetzt, -1 = trocken. "end" = wann es wieder aufhoert (Minimum, falls die Vorhersage dort endet)
     public static int In(List<Slot> l, DateTime now, out bool snow, out DateTime end, out bool open)
     {
-        snow = false; end = now; open = false; int i = l.FindIndex(delegate(Slot s) { return s.From.AddMinutes(15) > now; }); if (i < 0) return -1; int a = i; while (a < l.Count && !Wet(l[a])) a++; if (a >= l.Count) return -1; snow = l[a].Snow; int e = a;
-        // Eine einzelne trockene Viertelstunde beendet den Regen noch nicht
-        while (e < l.Count && (Wet(l[e]) || e + 1 < l.Count && Wet(l[e + 1]))) e++; open = e >= l.Count; end = open ? l[l.Count - 1].From.AddMinutes(15) : l[e].From; return Math.Max(0, (int)Math.Round((l[a].From - now).TotalMinutes));
+        snow = false; end = now; open = false; int i = l.FindIndex(delegate(Slot s) { return s.From.AddMinutes(s.Min) > now; }); if (i < 0) return -1; int a = i, gap = (int)(15 / l[i].Min); double min = l[i].Min; while (a < l.Count && !(Wet(l[a]) && (min > 10 || a == i || a + 1 >= l.Count || Wet(l[a + 1])))) a++; if (a >= l.Count) return -1; snow = l[a].Snow; int e = a;
+        // Eine Pause bis zu einer Viertelstunde beendet den Regen noch nicht
+        while (e < l.Count && l.Skip(e).Take(gap + 1).Any(Wet)) e++; open = e >= l.Count; end = open ? l[l.Count - 1].From.AddMinutes(min) : l[e].From; return Math.Max(0, (int)Math.Round((l[a].From - now).TotalMinutes));
     }
     static bool Fresh { get { return (DateTime.Now - got).TotalMinutes < 90; } } public static int Lead { get { return Store.I("RegenVorher", 45); } }
     static int Round(int m) { return m <= 5 ? 5 : (m + 2) / 5 * 5; }
-    public static string Pill(DateTime now) { if (!Fresh || !Store.B("RegenWarnung", true)) return ""; bool s, o; DateTime e; int m = In(slots, now, out s, out e, out o); return m > 0 && m <= Lead ? (s ? Sp.T("SCHNEE IN ", "SNOW IN ") : Sp.T("REGEN IN ", "RAIN IN ")) + Round(m) + " MIN" : ""; }
-    public static string State { get { if (Weather.Lat == "") return ""; if (!Fresh) return Error == "" ? Sp.T("Regen wird abgefragt \u2026", "Checking for rain \u2026") : Sp.T("Regen gerade nicht abrufbar", "Rain data not available right now"); bool s, o; DateTime e; int m = In(slots, DateTime.Now, out s, out e, out o); string w = s ? Sp.T("Schnee", "Snow") : Sp.T("Regen", "Rain"); return m < 0 ? Sp.T("Trocken bis ", "Dry until ") + slots[slots.Count - 1].From.AddMinutes(15).ToString("HH:mm") : m == 0 ? w + (o ? Sp.T(", h\u00f6rt so bald nicht auf", ", won't stop any time soon") : Sp.T(" bis etwa ", " until about ") + e.ToString("HH:mm")) : w + Sp.T(" in etwa ", " in about ") + (m > 90 ? Math.Round(m / 60.0) + Sp.T(" Std", " h") : Round(m) + Sp.T(" Min", " min")); } }
+    public static string Pill(DateTime now) { if (!Fresh || !Store.B("RegenWarnung", true)) return ""; bool s, o; DateTime e; int m = In(slots, now, out s, out e, out o); if (m == 0 && Store.B("RegenBis", true) && (now - got).TotalMinutes < 25) return o ? (s ? Sp.T("NOCH L\u00c4NGER SCHNEE", "SNOW FOR LONGER") : Sp.T("NOCH L\u00c4NGER REGEN", "RAIN FOR LONGER")) : (s ? Sp.T("SCHNEE BIS ", "SNOW UNTIL ") : Sp.T("REGEN BIS ", "RAIN UNTIL ")) + e.AddMinutes((5 - e.Minute % 5) % 5).Uhr(); return m > 0 && m <= Lead && (sure > 1 || m <= 10) ? (s ? Sp.T("SCHNEE IN ", "SNOW IN ") : Sp.T("REGEN IN ", "RAIN IN ")) + Round(m) + " MIN" : ""; }
+    public static string State { get { if (Weather.Lat == "") return ""; if (!Fresh) return Error == "" ? Sp.T("Regen wird abgefragt \u2026", "Checking for rain \u2026") : Sp.T("Regen gerade nicht abrufbar", "Rain data not available right now"); bool s, o; DateTime e; int m = In(slots, DateTime.Now, out s, out e, out o); string w = s ? Sp.T("Schnee", "Snow") : Sp.T("Regen", "Rain"); return m < 0 ? Sp.T("Trocken bis ", "Dry until ") + slots[slots.Count - 1].From.AddMinutes(slots[slots.Count - 1].Min).Uhr() : m == 0 ? w + (o ? Sp.T(", h\u00f6rt so bald nicht auf", ", won't stop any time soon") : Sp.T(" bis etwa ", " until about ") + e.Uhr()) : w + Sp.T(" in etwa ", " in about ") + (m > 90 ? Math.Round(m / 60.0) + Sp.T(" Std", " h") : Round(m) + Sp.T(" Min", " min")); } }
+    // Der Ort geht nur auf etwa einen Kilometer gerundet hinaus
+    public static string Adresse(string lat, string lon, DateTime utc) { var i = CultureInfo.InvariantCulture; return "https://api.brightsky.dev/radar?format=plain&distance=2000&lat=" + double.Parse(lat, i).ToString("0.00", i) + "&lon=" + double.Parse(lon, i).ToString("0.00", i) + "&date=" + utc.AddMinutes(-10).ToString("yyyy-MM-dd'T'HH:mm'Z'", i) + "&last_date=" + utc.AddMinutes(120).ToString("yyyy-MM-dd'T'HH:mm'Z'", i); }
+    // Lehnt der Dienst ab, steht der Grund im Antworttext. Dann ein zweiter Versuch ohne Zeitangaben
+    static string RadarText(string url)
+    {
+        try { return Net.Http("GET", url); }
+        catch (WebException e) { if (e.Response == null) throw; string t = ""; try { using (var r = new System.IO.StreamReader(e.Response.GetResponseStream())) t = r.ReadToEnd(); } catch (Exception) { } t = System.Text.RegularExpressions.Regex.Replace(t, "<[^>]*>|\\s+", " ").Trim(); Log.Add("Radar-Antwort", t.Length > 220 ? t.Substring(0, 220) : t); int i = url.IndexOf("&date="); return Net.Http("GET", i < 0 ? url : url.Substring(0, i)); }
+    }
     public static void Loop()
     {
         DateTime next = DateTime.MinValue, dry = DateTime.MinValue; bool told = false; string place = "";
@@ -37,13 +93,14 @@ static class Schauer
         {
             var now = DateTime.Now; if (Weather.Lat != "" && (now > next || next > now.AddHours(1) || place != Weather.Lat + Weather.Lon))
             {
-                if (place != Weather.Lat + Weather.Lon) { place = Weather.Lat + Weather.Lon; slots = new List<Slot>(); got = DateTime.MinValue; told = false; }
-                try { slots = Parse(Net.Http("GET", "https://api.open-meteo.com/v1/forecast?latitude=" + Weather.Lat + "&longitude=" + Weather.Lon + "&minutely_15=precipitation,snowfall&past_minutely_15=2&forecast_minutely_15=24&timezone=auto")); got = now; Error = ""; next = now.AddMinutes(10); } catch (Exception e) { Error = e.Message; Log.Add("Regen", e); next = now.AddMinutes(2); }
+                if (place != Weather.Lat + Weather.Lon) { place = Weather.Lat + Weather.Lon; slots = new List<Slot>(); got = DateTime.MinValue; told = false; sure = 0; }
+                try { bool radar = false; if (Land(Weather.Lat, Weather.Lon)) try { slots = Radar(RadarText(Adresse(Weather.Lat, Weather.Lon, DateTime.UtcNow)), now, Weather.Now != null && Weather.Now.Temp <= 0.5); radar = true; } catch (Exception x) { Log.Add("Regenradar", x); } if (!radar) slots = Parse(Net.Http("GET", "https://api.open-meteo.com/v1/forecast?latitude=" + Weather.Lat + "&longitude=" + Weather.Lon + "&minutely_15=precipitation,snowfall&past_minutely_15=2&forecast_minutely_15=24&timezone=auto")); got = now; Error = ""; Quelle = radar ? "Radar" : "Modell"; next = now.AddMinutes(radar ? 5 : 10);
+                    /* erst glauben, wenn zwei Abfragen nacheinander Regen melden */ bool s1, o1; DateTime e1; int m1 = In(slots, now, out s1, out e1, out o1); sure = m1 > 0 && m1 <= Lead ? Math.Min(9, sure + 1) : 0; } catch (Exception e) { Error = e.Message; Log.Add("Regen", e); next = now.AddMinutes(2); }
             }
             if (Fresh)
             {
                 bool s, o; DateTime e; int m = In(slots, now, out s, out e, out o); if (m < 0 || m > 75) told = false; if (m == 0) told = true; // regnet schon, das sieht man selbst
-                if (!told && m > 0 && m <= Lead && Store.B("RegenWarnung", true) && !Alert.On && !Party.Full) { told = true; Alert.Show((s ? Sp.T("Schnee", "Snow") : Sp.T("Regen", "Rain")) + Sp.T(" in etwa ", " in about ") + Round(m) + Sp.T(" Min", " min"), o ? Sp.T("Es bleibt l\u00e4nger nass. Schirm mitnehmen!", "It stays wet for longer. Take an umbrella!") : Sp.T("Ungef\u00e4hr bis ", "Until about ") + e.ToString("HH:mm") + Sp.T(" Uhr", ""), Color.FromArgb(90, 170, 255), 12); }
+                if (!told && m > 0 && m <= Lead && (sure > 1 || m <= 10) && Store.B("RegenWarnung", true) && !Alert.On && !Party.Full) { told = true; Licht.Los(3, s ? Sp.T("Gleich kommt Schnee!", "Snow is coming!") : Sp.T("Gleich kommt Regen!", "Rain is coming!"), Color.FromArgb(90, 170, 255)); Alert.Show((s ? Sp.T("Schnee", "Snow") : Sp.T("Regen", "Rain")) + Sp.T(" in etwa ", " in about ") + Round(m) + Sp.T(" Min", " min"), o ? Sp.T("Es bleibt l\u00e4nger nass. Schirm mitnehmen!", "It stays wet for longer. Take an umbrella!") : Sp.T("Ungef\u00e4hr bis ", "Until about ") + e.Uhr() + Uhrzeit.Wort, Color.FromArgb(90, 170, 255), 12); }
             }
             Thread.Sleep(15000);
         }
@@ -103,7 +160,7 @@ static class Orte
     // Name, Breite, Laenge, Anzeige
     static List<string[]> Search(string name, string land, string state, string plz)
     {
-        var l = new List<string[]>(); var a = Net.V(Net.Json(Get("https://geocoding-api.open-meteo.com/v1/search?count=" + (state == "" ? 10 : 50) + "&language=" + (Sp.En ? "en" : "de") + (land == "" ? "" : "&countryCode=" + land) + "&name=" + Uri.EscapeDataString(name))), "results") as object[]; if (a == null) return l;
+        var l = new List<string[]>(); var a = Net.V(Net.Json(Get("https://geocoding-api.open-meteo.com/v1/search?count=" + (state == "" ? 10 : 50) + "&language=" + (Sp.Art == 0 ? "de" : "en") + (land == "" ? "" : "&countryCode=" + land) + "&name=" + Uri.EscapeDataString(name))), "results") as object[]; if (a == null) return l;
         foreach (object q in a)
         {
             var o = q as Dictionary<string, object>; string n = Net.S(Net.V(o, "name")), r = Net.S(Net.V(o, "admin1")), k = Plain(Net.S(Net.V(o, "admin4"))); if (state != "" && !r.StartsWith(state, StringComparison.OrdinalIgnoreCase) && !state.StartsWith(r == "" ? "?" : r, StringComparison.OrdinalIgnoreCase)) continue; if (plz != "" && !n.StartsWith(name, StringComparison.OrdinalIgnoreCase)) continue;

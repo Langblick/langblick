@@ -40,17 +40,17 @@ static partial class Program
     static double zMs; static void PutZ(Bitmap b, long q, bool f) { Marks.Draw(b, Alert.For(true)); Preview(b); Akp.Put(b, f, q); }
     // Jede Lage hat eigene Zwischenspeicher, sonst wuerden sie bei jedem Bild neu aufgebaut
     static void Tausch() { Rain.Tausch(); Tier.Tausch(); Himmel.Tausch(); Look.Tausch(); Pages.Tausch(); }
-    static bool Live(int m) { return m == 18 || m == 19 || m == 23 || m == 11 && Film.On || m == 4 && Himmel.On && Weather.Now != null && !Look.Simple; }
+    static bool Live(int m) { return m == 26 || m == 29 || m == 27 || m == 1 && Look.UhrLebt || m == 18 || m == 19 || m == 21 || m == 23 || m == 11 && Film.On || m == 4 && Himmel.On && Weather.Now != null && !Look.Simple; }
 
     static void StepZ(Stats s, int first, int below, bool tick, bool night, long now)
     {
         bool on = zOn, mic = Marks.Ort != 0 && (Mic.Warn || Alert.Mikro); bool eh = on ? zHoch : Lage.Hoch, ef = on ? zFlip : flip; int key = on ? zRev * 2 : rev * 2 + 1;
         if (!Akp.Both || !on && (!mic || first == 7 || first == 8 || first == 21 || below == 8)) { if (zAlone || zSeen >= 0) { ClearZ(); zSeen = -1; zShown = -1; zAlone = false; } Akp.Follow(true, 0, false); return; }
         if (zSeen != key) { zSeen = key; zCur = zMode; zNextView = now + zCycle * 1000L; zLast = -1; tick = true; } else if (on && zCycle > 0 && now >= zNextView) { zCur = NextView(zCur, zSet, zFiles); zNextView = now + zCycle * 1000L; }
-        int m = !on ? (Alert.For(true) ? 20 : first == 20 ? below : first) : Party.Full ? 21 : Alert.For(true) ? 20 : zCycle > 0 ? zCur : zMode; if (m == 21 && eh != Lage.Hoch) m = 1;
+        int m = !on ? (Alert.For(true) ? 20 : first == 20 ? below : first) : Party.Full ? 21 : Licht.An ? 29 : Auftakt.An(1) ? 26 : Alert.For(true) ? 20 : Tier.Da ? 23 : runde >= 0 ? runde : Tier.Ansicht(1, zCycle > 0 ? zCur : zMode, true);
         bool files2 = m == 2 || m == 3 || m == 6; if (m != zLast) { zLast = m; ClearZ(); zIdx = zCycle > 0 ? zIdx + 1 : 0; zNextFrame = 0; tick = true; }
-        zShown = m; int light = night ? nightLight : zBright;
-        if (on && (m == first && !mic && !files2 && eh == Lage.Hoch && ef == flip || m == 21)) { zAlone = false; Akp.Follow(true, light, true); return; }
+        zShown = m; int light = Licht.An ? 100 : night ? nightLight : zBright;
+        if (on && (m == first && !(m == 23 && Tier.GangGeht) && !mic && !files2 && eh == Lage.Hoch && ef == flip)) { zAlone = false; Akp.Follow(true, light, true); return; }
         if (!zAlone) tick = true; zAlone = true; Akp.Follow(false, light, on); if (light == 0) return;
         bool swap = eh != Lage.Hoch; if (swap) Tausch(); Lage.Override(eh); zDraw = true; var sw = Stopwatch.StartNew();
         try
@@ -91,7 +91,7 @@ static partial class Program
                 return;
             }
             if (Live(m) ? now < zNextFrame : !tick) return; zNextFrame = now + 65;
-            PutZ(m >= 9 ? NewView(m, s) : m == 6 ? Tech.Draw(s, t, zBack) : m == 4 ? Pages.Wetter(t) : m == 5 ? Pages.Drucker(t) : m == 1 ? Painter.Clock(t) : Painter.Draw(s, t, m == 3 ? zBack : null), Live(m) ? 78 : 86, ef); zMs = zMs * 0.9 + sw.Elapsed.TotalMilliseconds * 0.1;
+            PutZ(m == 26 ? Auftakt.Bild(on ? 1 : 0) : m == 21 ? Party.Fire(t) : m >= 9 ? NewView(m, s) : m == 6 ? Tech.Draw(s, t, zBack) : m == 4 ? Pages.Wetter(t) : m == 5 ? Pages.Drucker(t) : m == 1 ? Look.Uhr(t) : Painter.Draw(s, t, m == 3 ? zBack : null), Live(m) ? 78 : 86, ef); zMs = zMs * 0.9 + sw.Elapsed.TotalMilliseconds * 0.1;
         }
         finally { Lage.Override(null); zDraw = false; if (swap) Tausch(); }
     }
@@ -100,7 +100,7 @@ static partial class Program
     static void Chooser(Form f, List<Action> refresh, Color card, Color acc)
     {
         string[] n = { Sp.T("Beide gleich", "Both the same"), "upHere", "AJAZZ" }; var b = new Button[3];
-        for (int i = 0; i < 3; i++) { int k = i; b[i] = new Button(); b[i].Text = n[i]; b[i].FlatStyle = FlatStyle.Flat; b[i].FlatAppearance.BorderSize = 0; b[i].ForeColor = CWhite; b[i].SetBounds(730, 12 + i * 43, 120, 38); b[i].Click += delegate { Split(k > 0, k == 2 ? 1 : 0); foreach (var q in refresh) q(); }; f.Controls.Add(b[i]); }
+        for (int i = 0; i < 3; i++) { int k = i; b[i] = new Knopf(); b[i].Text = n[i]; b[i].FlatStyle = FlatStyle.Flat; b[i].FlatAppearance.BorderSize = 0; b[i].ForeColor = CWhite; b[i].SetBounds(772, 16 + i * 43, 148, 38); b[i].Click += delegate { Split(k > 0, k == 2 ? 1 : 0); foreach (var q in refresh) q(); }; f.Controls.Add(b[i]); }
         Action p = delegate { for (int i = 0; i < 3; i++) { b[i].Visible = Akp.Both; b[i].BackColor = i == (!zOn ? 0 : ziel == 1 ? 2 : 1) ? acc : card; } if (!Akp.Both && ziel == 1) ziel = 0; }; p(); refresh.Add(p);
     }
     static void TrayZ(ContextMenuStrip menu)

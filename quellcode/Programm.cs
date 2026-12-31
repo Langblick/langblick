@@ -30,8 +30,8 @@ using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 [assembly: System.Reflection.AssemblyTitle("Langblick")]
 [assembly: System.Reflection.AssemblyProduct("Langblick")]
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.1.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.1.0.0")]
 
 
 static class Hid
@@ -185,7 +185,7 @@ static class Sensors
         double v = -1, x; foreach (string b in Best) if (c.TryGetValue(b, out x)) { v = x; break; }
         if (v < 0) foreach (double y in c.Values) v = Math.Max(v, y);
         Cpu = v; Gpu = g.TryGetValue("GPU Core", out x) ? x : -1;
-        Status = v > 0 ? Sp.T("l\u00e4uft, CPU hat ", "running, CPU is at ") + v.ToString("0") + " \u00b0C" : Sp.T("Messdienst l\u00e4uft, bekommt aber keine CPU-Temperatur. Wurde der Treiber PawnIO installiert?", "The sensor service is running but gets no CPU temperature. Is the PawnIO driver installed?");
+        Status = v > 0 ? Sp.T("l\u00e4uft, CPU hat ", "running, CPU is at ") + Mass.Pc(v) : Sp.T("Messdienst l\u00e4uft, bekommt aber keine CPU-Temperatur. Wurde der Treiber PawnIO installiert?", "The sensor service is running but gets no CPU temperature. Is the PawnIO driver installed?");
     }
     public static void Loop()
     {
@@ -428,7 +428,7 @@ static partial class Painter
         if (val != "--") T(g, "%", FDate, Dim, x + 34 + W(g, val, FVal), 142);
         if (temp > 0)
         {
-            string d = temp.ToString("0") + " \u00b0C"; T(g, d, FTemp, temp >= 85 ? Color.FromArgb(255, 95, 86) : temp >= 75 ? Color.FromArgb(255, 183, 77) : Text, x + 28, 208);
+            string d = Mass.Pc(temp); T(g, d, FTemp, temp >= 85 ? Color.FromArgb(255, 95, 86) : temp >= 75 ? Color.FromArgb(255, 183, 77) : Text, x + 28, 208);
             T(g, info, FInfo, Dim, x + 44 + W(g, d, FTemp), 218);
         }
         else T(g, info, FInfo, Dim, x + 28, 218);
@@ -440,6 +440,7 @@ static partial class Painter
         return (b / 1e3).ToString("0", De) + " KB/s";
     }
 
+    public static Color Misch(Color a, Color b, double t) { return Color.FromArgb((int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t)); }
     public static Bitmap Clock(DateTime now)
     {
         if (Lage.Hoch) return ClockHoch(now);
@@ -447,9 +448,9 @@ static partial class Painter
         using (var g = Graphics.FromImage(bmp))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; g.Clear(Bg);
-            string t = now.ToString("HH:mm", De); T(g, t, FBig, Text, 70, (462 - FBig.GetHeight(g)) / 2);
-            float x = 70 + W(g, t, FBig) + 90;
-            T(g, now.ToString("dddd", De), FBigDate, Color.FromArgb(96, 180, 255), x, 122);
+            string t = now.UhrG(); T(g, t, FBig, Look.Hell(Text), 70, (462 - FBig.GetHeight(g)) / 2);
+            float x = 70 + W(g, t, FBig) + 90; if (Uhrzeit.H12) { T(g, Uhrzeit.Halb(now), FBigDate, Dim, x, 26); }
+            T(g, now.ToString("dddd", De), FBigDate, Look.Hell(Color.FromArgb(96, 180, 255)), x, 122);
             T(g, now.ToString(Sp.T("d. MMMM", "d MMMM"), De), FBigDate, Dim, x, 226);
             Pages.Line(g, x, 338, 84); PrintInfo.Line(g, x, 48, 52, 1890 - x);
         }
@@ -507,7 +508,7 @@ static partial class Painter
         {
             g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; g.Clear(Bg);
             if (back != null) { g.DrawImage(back, new Rectangle(0, 0, 1920, 462)); Round(g, Card, new RectangleF(20, 20, 480, 422), 36); }
-            string t = now.ToString("HH:mm", De);
+            string t = now.UhrG();
             T(g, t, FClock, Text, 40, 70);
             PrintInfo.Line(g, 46, 28, 33, 450);
             T(g, now.ToString("dddd", De), FDate, Color.FromArgb(96, 180, 255), 46, 262);
@@ -574,7 +575,7 @@ static class Net
     public static Dictionary<string, object> Json(string s) { return new JavaScriptSerializer().DeserializeObject(s) as Dictionary<string, object>; }
     public static string Http(string method, string url)
     {
-        var r = (HttpWebRequest)WebRequest.Create(url); r.Method = method; r.Timeout = 10000; r.UserAgent = "Langblick"; r.Proxy = url.StartsWith("https") ? r.Proxy : null;
+        var r = (HttpWebRequest)WebRequest.Create(url); r.Method = method; r.Timeout = 10000; r.UserAgent = "Langblick"; r.Proxy = url.StartsWith("https") ? r.Proxy : null; if (url.StartsWith("https://api.brightsky.dev/")) r.AutomaticDecompression = System.Net.DecompressionMethods.GZip; /* nur das Radar verlangt gepackte Daten, der Wetterdienst laeuft ohne */
         if (method == "POST") { r.ContentType = "application/json"; r.ContentLength = 0; }
         using (var a = r.GetResponse()) using (var t = new StreamReader(a.GetResponseStream(), Encoding.UTF8)) return t.ReadToEnd();
     }
@@ -616,7 +617,7 @@ class Weather
                     Now = Parse(Net.Http("GET", "https://api.open-meteo.com/v1/forecast?latitude=" + Lat + "&longitude=" + Lon + "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=5"));
                     Error = ""; next = w.ElapsedMilliseconds + 15 * 60000;
                 }
-                catch (Exception e) { Error = e.Message; next = w.ElapsedMilliseconds + 60000; }
+                catch (Exception e) { Error = e.Message; Log.Add("Wetter", e); next = w.ElapsedMilliseconds + 60000; }
             }
             Thread.Sleep(500);
         }
@@ -887,6 +888,7 @@ static class CloudApi
             }
         }
         if (token != Token || Printer.Host != "") return; // inzwischen umgestellt
+        Druckbild.Hol(job != null && (st == "printing" || st == "paused" || st == "preheating" || st == "checking" || st == "finished") ? Net.S(Net.V(job, "img")) : "");
         Printer.Nozzle = n; Printer.NozzleT = nt; Printer.Bed = b; Printer.BedT = bt; Printer.State = st; Printer.Cloud = true; Printer.Online = true;
         Printer.Status = Sp.T("\u00dcber die Cloud verbunden: ", "Connected through the cloud: ") + Net.S(Net.V(pr, "name"));
     }
@@ -935,20 +937,17 @@ static partial class Pages
     static void C(Graphics g, string s, Font f, Color c, float mid, float y) { T(g, s, f, c, mid - W(g, s, f) / 2, y); }
     static string Cut(Graphics g, string s, Font f, float w) { if (W(g, s, f) <= w) return s; while (s.Length > 1 && W(g, s + "\u2026", f) > w) s = s.Substring(0, s.Length - 1); return s + "\u2026"; }
     static Graphics Start(Bitmap b) { var g = Graphics.FromImage(b); g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; g.Clear(Bg); return g; }
-    static void Deg(Graphics g, double t, out string s) { s = Math.Round(t).ToString("0", De) + "\u00b0"; if (s == "-0\u00b0") s = "0\u00b0"; }
+    static void Deg(Graphics g, double t, out string s) { Deg0(g, Mass.Aussen(t), out s); }
+    static void Deg0(Graphics g, double t, out string s) { s = Math.Round(t).ToString("0", De) + "\u00b0"; if (s == "-0\u00b0") s = "0\u00b0"; }
 
     static void Icon(Graphics g, int c, float x, float y, float z)
     {
         var st = g.Save(); g.TranslateTransform(x, y); g.ScaleTransform(z / 100, z / 100);
         bool sun = c <= 2, cloud = c >= 2;
-        if (sun) using (var b = new SolidBrush(Sun)) using (var p = new Pen(Sun, 6))
+        if (sun) Gestirn.Klein(g, cloud ? 66 : 50, cloud ? 32 : 50, cloud ? 22 : 31);
+        if (cloud)
         {
-            float cx = cloud ? 66 : 50, cy = cloud ? 34 : 50, r = cloud ? 17 : 22; p.StartCap = p.EndCap = LineCap.Round; g.FillEllipse(b, cx - r, cy - r, 2 * r, 2 * r);
-            for (int i = 0; i < 8; i++) { double a = i * Math.PI / 4; g.DrawLine(p, cx + (float)Math.Cos(a) * (r + 9), cy + (float)Math.Sin(a) * (r + 9), cx + (float)Math.Cos(a) * (r + 17), cy + (float)Math.Sin(a) * (r + 17)); }
-        }
-        if (cloud) using (var b = new SolidBrush(Color.FromArgb(200, 210, 228)))
-        {
-            float o = c > 3 ? -14 : 4; g.FillEllipse(b, 8, 40 + o, 36, 36); g.FillEllipse(b, 26, 24 + o, 44, 44); g.FillEllipse(b, 54, 38 + o, 38, 38); g.FillRectangle(b, 26, 50 + o, 48, 26);
+            float o = c > 3 ? -14 : 4; Gestirn.Wolke(g, o, c > 3);
             bool fog = c == 45 || c == 48, snow = c >= 71 && c <= 77 || c == 85 || c == 86, storm = c >= 95;
             using (var p = new Pen(fog ? Dim : Blue, 6)) using (var w = new SolidBrush(Color.White)) using (var y2 = new SolidBrush(Sun))
             {
@@ -997,8 +996,8 @@ static partial class Pages
             bool live = card.A == 0; float ox = live ? -284 : 0; string t; Deg(g, w.Temp, out t); if (!live) Icon(g, w.Code, 36, 96, 250); T(g, t, Huge, Text, 320 + ox, 60);
             T(g, Cut(g, Weather.City, Norm, 400), Norm, Blue, 40, 26);
             T(g, Weather.Word(w.Code), Mid, Text, 326 + ox, 280); string fl; Deg(g, w.Feels, out fl);
-            T(g, Sp.T("gef\u00fchlt ", "feels like ") + fl + "  \u00b7  Wind " + w.Wind.ToString("0", De) + " km/h", Small, Dim, 326 + ox, 344);
-            string z = now.ToString("HH:mm", De); T(g, z, Norm, Dim, 720 - W(g, z, Norm), 26);
+            T(g, Sp.T("gef\u00fchlt ", "feels like ") + fl + "  \u00b7  " + Sp.T("Wind ", "Wind ") + Mass.Wind(w.Wind), Small, Dim, 326 + ox, 344);
+            string z = now.Uhr(); T(g, z, Norm, Dim, 720 - W(g, z, Norm), 26);
             PrintInfo.Line(g, 40, 398, 36, 700);
             for (int i = 0; i < 5 && i < w.Days.Count; i++)
             {
@@ -1015,13 +1014,13 @@ static partial class Pages
     }
     public static Bitmap Drucker(DateTime now)
     {
-        if (!Printer.Online) return Painter.Note(Printer.Host == "" && CloudApi.Token == "" ? Sp.T("Noch kein Drucker verbunden", "No printer connected yet") : Sp.T("Der Drucker ist nicht verbunden", "The printer is not connected"), Printer.Host == "" && CloudApi.Token == "" ? Sp.T("Klick auf das Auge neben der Uhr, dann links auf \u201eGer\u00e4te\u201c", "Click the eye next to the clock, then \u201cDevices\u201d on the left") : Printer.Status); if (Lage.Hoch) return DruckerHoch(now);
+        if (Printer.Printing && Druckbild.An && !Lage.Hoch) return DruckerBild(now); if (!Printer.Online) return Painter.Note(Printer.Host == "" && CloudApi.Token == "" ? Sp.T("Noch kein Drucker verbunden", "No printer connected yet") : Sp.T("Der Drucker ist nicht verbunden", "The printer is not connected"), Printer.Host == "" && CloudApi.Token == "" ? Sp.T("Klick auf das Auge neben der Uhr, dann links auf \u201eGer\u00e4te\u201c", "Click the eye next to the clock, then \u201cDevices\u201d on the left") : Printer.Status); if (Lage.Hoch) return DruckerHoch(now);
         var bmp = new Bitmap(1920, 462, PixelFormat.Format32bppRgb); Color green = Color.FromArgb(129, 220, 132), orange = Color.FromArgb(255, 183, 77);
         using (var g = Start(bmp))
         {
             string st = Printer.State; bool on = Printer.Printing; Color c = st == "paused" ? orange : green;
             T(g, Printer.Title, Mid, Blue, 48, 34); T(g, StateWord(st), Mid, c, 48 + W(g, Printer.Title, Mid) + 36, 34);
-            string z = now.ToString("HH:mm", De); T(g, z, Mid, Dim, 1340 - W(g, z, Mid), 34);
+            string z = now.Uhr(); T(g, z, Mid, Dim, 1340 - W(g, z, Mid), 34);
             if (on)
             {
                 T(g, Cut(g, Printer.Job, Norm, 1290), Norm, Text, 48, 104);
@@ -1030,7 +1029,7 @@ static partial class Pages
                 if (Printer.Secs > 0)
                 {
                     var rem = TimeSpan.FromSeconds(Printer.Secs); r = Sp.T("noch ", "Left: ") + (rem.TotalHours >= 1 ? (int)rem.TotalHours + Sp.T(" Std ", " h ") : "") + rem.Minutes + Sp.T(" Min", " min");
-                    var end = now + rem; e = Sp.T("fertig um ", "done at ") + end.ToString("HH:mm", De) + (end.Date > now.Date.AddDays(1) ? end.ToString(Sp.T(" (d.M.)", " (d MMM)"), De) : end.Date > now.Date ? Sp.T(" (morgen)", " (tomorrow)") : "");
+                    var end = now + rem; e = Sp.T("fertig um ", "done at ") + end.Uhr() + (end.Date > now.Date.AddDays(1) ? end.ToString(Sp.T(" (d.M.)", " (d MMM)"), De) : end.Date > now.Date ? Sp.T(" (morgen)", " (tomorrow)") : "");
                 }
                 else if (Printer.Remain > 0) r = Sp.T("Restzeit wird gemessen \u2026", "Measuring time left \u2026");
                 T(g, r, Mid, Text, 640, 180); T(g, e, Norm, Dim, 640, 242); T(g, l, Norm, Dim, 640, 292);
@@ -1050,15 +1049,15 @@ static partial class Pages
             Painter.Round(g, Color.FromArgb(18, 46, 30), new RectangleF(20, 20, 1880, 422), 48);
             using (var b = new SolidBrush(green)) g.FillEllipse(b, 80, 91, 280, 280);
             using (var p = new Pen(Color.FromArgb(18, 46, 30), 34)) { p.StartCap = p.EndCap = LineCap.Round; p.LineJoin = LineJoin.Round; g.DrawLines(p, new[] { new Point(152, 236), new Point(202, 288), new Point(290, 178) }); }
-            using (var f = F(150, true)) T(g, Sp.T("Druck ist fertig!", "Print finished!"), f, Text, 430, 82);
-            T(g, Cut(g, job, Mid, 1400), Mid, green, 438, 278); T(g, Sp.T("Fertig seit ", "Finished at ") + at.ToString("HH:mm", De) + Sp.T(" Uhr", ""), Norm, Dim, 438, 346);
+            string df = Sp.T("Druck ist fertig!", "Print finished!"); using (var f0 = F(150, true)) using (var f = F(Math.Min(150, (int)(150 * 1420 / Math.Max(1, W(g, df, f0)))), true)) T(g, df, f, Text, 430, 82 + (150 - f.Size) * 0.6f);
+            T(g, Cut(g, job, Mid, 1400), Mid, green, 438, 278); T(g, Sp.T("Fertig seit ", "Finished at ") + at.Uhr() + Uhrzeit.Wort, Norm, Dim, 438, 346);
         }
         return bmp;
     }
     static void Temp(Graphics g, float x, string n, double v, double z, Color c)
     {
-        Painter.Round(g, Card, new RectangleF(x, 20, 244, 422), 36); T(g, n, Norm, c, x + 28, 44); string s; Deg(g, v, out s); if (v < 0) s = "--"; T(g, s, Big, Text, x + 26, 130);
-        string t; Deg(g, z, out t); T(g, z > 0 ? Sp.T("Ziel ", "Target ") + t : Printer.Cloud ? "" : Sp.T("aus", "off"), Norm, Dim, x + 28, 236);
+        Painter.Round(g, Card, new RectangleF(x, 20, 244, 422), 36); T(g, n, Norm, c, x + 28, 44); string s; Deg0(g, Mass.Duese(v), out s); if (v < 0) s = "--"; T(g, s, Big, Text, x + 26, 130);
+        string t; Deg0(g, Mass.Duese(z), out t); T(g, z > 0 ? Sp.T("Ziel ", "Target ") + t : Printer.Cloud ? "" : Sp.T("aus", "off"), Norm, Dim, x + 28, 236);
         Painter.Round(g, Bg, new RectangleF(x + 28, 360, 188, 24), 24); double q = z > 0 ? Math.Min(1, v / z) : 0; if (q > 0.13) Painter.Round(g, c, new RectangleF(x + 28, 360, (float)(188 * q), 24), 24);
     }
 }
@@ -1112,7 +1111,7 @@ class Video
 static partial class Tech
 {
     public static int PicW { get { return Lage.Hoch ? 422 : 760; } } public static int PicH { get { return Lage.Hoch ? 620 : 422; } }
-    public static readonly string[] Names = { "Gold", Sp.T("Blau", "Blue"), Sp.T("Rot", "Red"), Sp.T("Gr\u00fcn", "Green"), Sp.T("Lila", "Purple"), "Orange", Sp.T("T\u00fcrkis", "Turquoise"), "Pink", "Mint", Sp.T("Silber", "Silver"), "Neon", Sp.T("Feuer", "Fire"), "Lava", Sp.T("Eis", "Ice"), Sp.T("Regenbogen", "Rainbow"), Sp.T("Eigene Farbe \u2026", "Custom colour \u2026") };
+    public static readonly string[] Names = { Sp.T("Gold", "Gold"), Sp.T("Blau", "Blue"), Sp.T("Rot", "Red"), Sp.T("Gr\u00fcn", "Green"), Sp.T("Lila", "Purple"), "Orange", Sp.T("T\u00fcrkis", "Turquoise"), "Pink", "Mint", Sp.T("Silber", "Silver"), "Neon", Sp.T("Feuer", "Fire"), "Lava", Sp.T("Eis", "Ice"), Sp.T("Regenbogen", "Rainbow"), Sp.T("Eigene Farbe \u2026", "Custom colour \u2026") };
     static readonly Color[] Main = { Color.FromArgb(255, 176, 0), Color.FromArgb(0, 190, 255), Color.FromArgb(255, 62, 62), Color.FromArgb(60, 230, 110), Color.FromArgb(190, 110, 255), Color.FromArgb(255, 128, 20), Color.FromArgb(20, 220, 205), Color.FromArgb(255, 80, 170), Color.FromArgb(130, 255, 200), Color.FromArgb(190, 198, 212), Color.FromArgb(255, 50, 190), Color.FromArgb(255, 60, 30), Color.FromArgb(255, 110, 20), Color.FromArgb(225, 242, 255) };
     static readonly Color[] Second = { Color.FromArgb(255, 226, 60), Color.FromArgb(120, 230, 255), Color.FromArgb(255, 150, 90), Color.FromArgb(180, 255, 120), Color.FromArgb(255, 130, 230), Color.FromArgb(255, 205, 110), Color.FromArgb(150, 255, 235), Color.FromArgb(255, 185, 225), Color.FromArgb(225, 255, 170), Color.FromArgb(245, 247, 252), Color.FromArgb(40, 235, 255), Color.FromArgb(255, 215, 40), Color.FromArgb(190, 90, 255), Color.FromArgb(90, 175, 255) };
     public static volatile int Own = Color.FromArgb(0, 190, 255).ToArgb();
@@ -1173,7 +1172,7 @@ static partial class Tech
         {
             g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit; g.Clear(Color.Black);
             // Uhr
-            Frame(g, 22, 22, 456, 262, 30, m, true); string t = now.ToString("HH:mm", De); T(g, t, Clock, white, 250 - W(g, t, Clock) / 2, 30);
+            Frame(g, 22, 22, 456, 262, 30, m, true); string t = now.UhrG(); T(g, t, Clock, white, 250 - W(g, t, Clock) / 2, 30);
             string sec = now.ToString("ss", De); T(g, sec, Sec, m, 250 - W(g, sec, Sec) / 2, 200);
             using (var a = new Pen(Color.FromArgb(110, m), 3)) { g.DrawLine(a, 60, 236, 190, 236); g.DrawLine(a, 310, 236, 440, 236); }
             Frame(g, 22, 306, 456, 134, 22, m, true); string d = now.ToString(Sp.T("ddd, d. MMMM", "ddd, d MMMM"), De); T(g, d, Day, m2, 50, 318); 
@@ -1186,8 +1185,8 @@ static partial class Tech
             Frame(g, 505, 20, PicW, PicH, 34, m, false);
             // Werte
             double ct = Sensors.Cpu, gt = s.GpuTemp > 0 ? s.GpuTemp : Sensors.Gpu;
-            Row(g, 0, "CPU", ct > 0 ? ct.ToString("0") + " \u00b0C" : s.Cpu.ToString("0") + " %", Heat(ct, white), ct > 0 ? s.Cpu.ToString("0") + " %" : "", s.Cpu, m, m2);
-            Row(g, 1, Sp.T("GRAFIK", "GRAPHICS"), gt > 0 ? gt.ToString("0") + " \u00b0C" : s.HasGpu ? s.Gpu.ToString("0") + " %" : "--", Heat(gt, white), gt > 0 ? s.Gpu.ToString("0") + " %" : "", s.HasGpu ? s.Gpu : 0, m, m2);
+            Row(g, 0, "CPU", ct > 0 ? Mass.Pc(ct) : s.Cpu.ToString("0") + " %", Heat(ct, white), ct > 0 ? s.Cpu.ToString("0") + " %" : "", s.Cpu, m, m2);
+            Row(g, 1, Sp.T("GRAFIK", "GRAPHICS"), gt > 0 ? Mass.Pc(gt) : s.HasGpu ? s.Gpu.ToString("0") + " %" : "--", Heat(gt, white), gt > 0 ? s.Gpu.ToString("0") + " %" : "", s.HasGpu ? s.Gpu : 0, m, m2);
             Row(g, 2, Sp.T("SPEICHER", "MEMORY"), s.RamUsed.ToString("0.0", De) + " GB", white, s.Ram.ToString("0") + " %", s.Ram, m, m2);
             Row(g, 3, Sensors.Fan > 0 ? Sp.T("CPU-L\u00dcFTER", "CPU FAN") : "UPLOAD", Sensors.Fan > 0 ? Sensors.Fan.ToString("0") + Sp.T(" U/min", " rpm") : Rate(s.Tx), white, "", -1, m, m2);
             if (PrintInfo.On) { string pt = PrintInfo.Time(true); Row(g, 4, Sp.T("3D-DRUCK", "3D PRINT") + (pt == "" ? "" : "  " + PrintInfo.Pct), pt == "" ? PrintInfo.Pct : pt, white, "", Printer.Progress, m, m2); }
@@ -1263,19 +1262,23 @@ class Picture
     }
 }
 
-// Sprache: 0 Deutsch, 1 Englisch. Ohne Auswahl gilt die Sprache von Windows; wer Langblick schon laenger nutzt, behaelt Deutsch.
-// Die englischen Texte setzt bau/Englisch.cs beim Bauen ein.
+// Sprache: 0 Deutsch, 1 Englisch, 2 Polnisch. Ohne Auswahl gilt die Sprache von Windows; wer Langblick schon laenger nutzt, behaelt Deutsch.
 static class Sp
 {
     public static readonly CultureInfo Deutsch = new CultureInfo("de-DE");
-    public static readonly bool En = Lesen();
-    public static readonly CultureInfo Kultur = En ? new CultureInfo("en-GB") : Deutsch;
-    static bool Lesen()
+    public static readonly string[] Namen = { "Deutsch", "English", "Polski" }; static readonly string[] kuerzel = { "de-DE", "en-GB", "pl-PL" };
+    public static readonly int Art = Lesen();
+    public static readonly bool En = Art == 1;
+    public static readonly CultureInfo Kultur = Art == 0 ? Deutsch : new CultureInfo(kuerzel[Art]);
+    static readonly Dictionary<string, string> worte = Laden();
+    static int Lesen()
     {
-        try { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Langblick")) if (k != null) { object o = k.GetValue("Sprache"); if (o != null) return Convert.ToInt32(o) == 1; if (k.GetValue("Ansicht") != null) return false; } } catch (Exception) { }
-        return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName != "de";
+        try { using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Langblick")) if (k != null) { object o = k.GetValue("Sprache"); if (o != null) return Math.Max(0, Math.Min(Namen.Length - 1, Convert.ToInt32(o))); if (k.GetValue("Ansicht") != null) return 0; } } catch (Exception) { }
+        return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "de" ? 0 : 1;
     }
-    public static string T(string de, string en) { return En ? en : de; }
+    static Dictionary<string, string> Laden() { if (Art < 2) return null; var d = new Dictionary<string, string>(); var z = Sprachen.Pl; for (int i = 0; i + 1 < z.Length; i += 2) d[z[i]] = z[i + 1]; return d; }
+    // Fehlt eine Uebersetzung, steht dort der englische Text
+    public static string T(string de, string en) { if (Art == 0) return de; if (Art == 1) return en; string s; return worte.TryGetValue(de, out s) || worte.TryGetValue(de + "\n\n" + en, out s) ? s : en; }
 }
 static partial class Program
 {
@@ -1306,7 +1309,7 @@ static partial class Program
     {
         if (!Printer.Online) return; // kurze Aussetzer nicht als Ende werten
         if (Printer.Printing) { wasPrinting = true; lastPct = Printer.Progress; doneJob = Printer.Job; doneUntil = DateTime.MinValue; return; }
-        if (!wasPrinting) return; wasPrinting = false; string st = Printer.State;
+        if (!wasPrinting) return; wasPrinting = false; string st = Printer.State; if (st == "finished" || st == "complete" || st == "completed" || st == "free" && lastPct >= 99) { Licht.Los(1, Sp.T("Druck ist fertig!", "Print finished!"), Color.FromArgb(110, 220, 120)); Tier.Geschenk(3); Jahr.Plus("fertig", 1); Jahr.Plus("gramm", Printer.Grams); }
         if (doneOn && (st == "finished" || st == "complete" || st == "completed" || st == "free" && lastPct >= 99)) { doneAt = DateTime.Now; doneUntil = doneAt.AddMinutes(10); }
     }
 
@@ -1321,7 +1324,7 @@ static partial class Program
 
     // Ein Klick, eine Vierteldrehung
     public static void Turn() { bool h2, k2; Lage.Next(Lage.Wunsch, flip, out h2, out k2); flip = k2; Lage.Wunsch = h2; Set("Gedreht", k2 ? 1 : 0); Set("Hochkant", h2 ? 1 : 0); rev++; }
-    static void Choose(int w)
+    public static void Choose(int w)
     {
         if (w == 7 && !Extra.Installed) { SetupExtra(); return; }
         doneUntil = DateTime.MinValue; mode = w; if (w != 7) Set("Ansicht", w); rev++;
@@ -1330,7 +1333,7 @@ static partial class Program
     static bool Autostart
     {
         get { using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue(Name) != null; }
-        set { using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) if (value) k.SetValue(Name, "\"" + Application.ExecutablePath + "\""); else k.DeleteValue(Name, false); }
+        set { using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) if (value) k.SetValue(Name, "\"" + Application.ExecutablePath + "\" --still"); else k.DeleteValue(Name, false); }
     }
     static string Span(int v) { return v < 60 ? v + Sp.T(" Sekunden", " seconds") : v == 60 ? Sp.T("1 Minute", "1 minute") : v / 60 + Sp.T(" Minuten", " minutes"); }
 
@@ -1343,27 +1346,27 @@ static partial class Program
     static Panel[] pages;
     static Form BuildSettings()
     {
-        Color bg = Color.FromArgb(30, 31, 36), side = Color.FromArgb(22, 23, 27), card = Color.FromArgb(48, 50, 58), acc = Color.FromArgb(72, 84, 210), white = Color.FromArgb(240, 240, 244), dim = Color.FromArgb(165, 168, 180), gold = Color.FromArgb(255, 176, 0);
+        Color bg = Stil.Grund, side = Stil.Leiste, card = Stil.Feld, acc = Stil.Akzent, white = Stil.Text, dim = Stil.Leise, gold = Stil.Gold;
         var f = new Form(); f.Text = "Langblick"; f.FormBorderStyle = FormBorderStyle.FixedSingle; f.MaximizeBox = false; f.StartPosition = FormStartPosition.CenterScreen; f.AutoScaleMode = AutoScaleMode.None;
-        f.ClientSize = new Size(860, 640); f.BackColor = bg; f.ForeColor = white; f.Font = new Font("Segoe UI", 15, GraphicsUnit.Pixel); try { f.Icon = Symbol.Get(); } catch { }
+        Stil.Fenster(f); f.ClientSize = new Size(944, 704); f.BackColor = bg; f.ForeColor = white; f.Font = new Font("Segoe UI", 15, GraphicsUnit.Pixel); try { f.Icon = Symbol.Get(); } catch { }
         var head = new Font("Segoe UI", 22, FontStyle.Bold, GraphicsUnit.Pixel); var bold = new Font("Segoe UI", 15, FontStyle.Bold, GraphicsUnit.Pixel); f.Disposed += delegate { head.Dispose(); bold.Dispose(); };
-        var nav = new Panel(); nav.SetBounds(0, 0, 180, 640); nav.BackColor = side; f.Controls.Add(nav);
-        var box = new PictureBox(); box.SetBounds(200, 12, 520, 125); box.BackColor = Color.Black; f.Controls.Add(box);
-        var hint = new Label(); hint.SetBounds(200, 50, 520, 80); hint.ForeColor = dim; hint.Text = Sp.T("Das Display steht hochkant, die Vorschau ist rechts.\r\nMit \u201eDisplay drehen\u201c unter \u201eAnsicht\u201c drehst du weiter, immer um 90 Grad.", "The display is upright, the preview is on the right.\r\nUse \u201cRotate display\u201d under \u201cView\u201d to keep turning, always by 90 degrees."); hint.Visible = false; f.Controls.Add(hint);
-        var state = new Label(); state.SetBounds(200, 140, 640, 22); state.ForeColor = dim; f.Controls.Add(state);
+        var nav = new Panel(); nav.SetBounds(0, 0, 212, 704); nav.BackColor = side; f.Controls.Add(nav);
+        var box = new PictureBox(); box.SetBounds(236, 16, 520, 125); box.BackColor = Color.Black; f.Controls.Add(box);
+        var hint = new Label(); hint.SetBounds(236, 50, 520, 80); hint.ForeColor = dim; hint.Text = Sp.T("Das Display steht hochkant, die Vorschau ist rechts.\r\nMit \u201eDisplay drehen\u201c unter \u201eAnsicht\u201c drehst du weiter, immer um 90 Grad.", "The display is upright, the preview is on the right.\r\nUse \u201cRotate display\u201d under \u201cView\u201d to keep turning, always by 90 degrees."); hint.Visible = false; f.Controls.Add(hint);
+        var state = new Label(); state.SetBounds(236, 148, 684, 22); state.ForeColor = dim; f.Controls.Add(state);
         // Rohseiten: 0 Ansicht, 1 Bilder, 2 Wetter und Drucker, 3 Helligkeit, 4 System, 5 Eigene Ansicht, 6 Haustier, 7 Termine und News, 8 Solar und Kosten, 9 Handy, 10 Mikro und Warnung, 11 Muellabfuhr, 12 Feste und Wetter, 13 Aussehen, 14 Wechseln
-        var pg = new Panel[16]; pages = pg; var refresh = new List<Action>(); bool busy = false; for (int i = 0; i < pg.Length; i++) { pg[i] = new Panel(); pg[i].Size = new Size(650, 430); }
-        var vl = new Label(); vl.Text = "Version 1.0"; vl.ForeColor = dim; vl.SetBounds(18, 604, 150, 24); nav.Controls.Add(vl); var man = new Button(); man.Text = Sp.T("Anleitung", "Guide"); man.FlatStyle = FlatStyle.Flat; man.FlatAppearance.BorderSize = 0; man.BackColor = card; man.ForeColor = white; man.SetBounds(10, 522, 160, 34); man.Click += delegate { Anleitung.Open(); }; nav.Controls.Add(man); Update.Button(nav, card, white, gold);
+        var pg = new Panel[19]; pages = pg; var refresh = new List<Action>(); bool busy = false; for (int i = 0; i < pg.Length; i++) { pg[i] = new Panel(); pg[i].Size = new Size(650, 430); }
+        var vl = new Label(); vl.Text = "Version 1.1"; vl.ForeColor = dim; vl.SetBounds(22, 670, 170, 22); nav.Controls.Add(vl); var man = new Knopf(); man.Text = Sp.T("Anleitung", "Guide"); man.FlatStyle = FlatStyle.Flat; man.FlatAppearance.BorderSize = 0; man.BackColor = card; man.ForeColor = white; man.SetBounds(12, 584, 188, 36); man.Click += delegate { Anleitung.Open(); }; nav.Controls.Add(man); Update.Button(nav, card, white, acc);
         Func<int, string, int, int, int, int, Label> lbl = delegate(int p, string t, int x, int y, int w, int h) { var l = new Label(); l.Text = t; l.SetBounds(x, y, w, h); pg[p].Controls.Add(l); return l; };
         Action<int, string, int> title = delegate(int p, string t, int y) { var l = lbl(p, t, 0, y, 640, 30); l.Font = head; l.ForeColor = gold; };
-        Func<int, string, int, int, int, Action, Button> btn = delegate(int p, string t, int x, int y, int w, Action a) { var b = new Button(); b.Text = t; b.FlatStyle = FlatStyle.Flat; b.FlatAppearance.BorderColor = Color.FromArgb(90, 93, 105); b.BackColor = card; b.ForeColor = white; b.SetBounds(x, y, w, 34); b.Click += delegate { a(); foreach (var q in refresh) q(); }; pg[p].Controls.Add(b); return b; };
+        Func<int, string, int, int, int, Action, Button> btn = delegate(int p, string t, int x, int y, int w, Action a) { var b = new Knopf(); b.Text = t; b.FlatStyle = FlatStyle.Flat; b.FlatAppearance.BorderColor = Stil.Rand; b.BackColor = card; b.ForeColor = white; b.SetBounds(x, y, w, 34); b.Click += delegate { a(); foreach (var q in refresh) q(); }; pg[p].Controls.Add(b); return b; };
         Action<int, string, int, Func<bool>, Action<bool>> chk = delegate(int p, string t, int y, Func<bool> get, Action<bool> set)
         {
-            var c = new CheckBox(); c.Text = t; c.SetBounds(2, y, p == 4 ? 420 : 630, 28); c.Checked = get(); pg[p].Controls.Add(c); c.CheckedChanged += delegate { if (!busy) set(c.Checked); }; refresh.Add(delegate { busy = true; c.Checked = get(); busy = false; });
+            var c = new Schalter(); c.Text = t; c.SetBounds(2, y, p == 4 ? 420 : 630, 28); c.Checked = get(); pg[p].Controls.Add(c); c.CheckedChanged += delegate { if (!busy) set(c.Checked); }; refresh.Add(delegate { busy = true; c.Checked = get(); busy = false; });
         };
         Action<int, int, int, int, int[], Func<int, string>, Func<int>, Action<int>> cmb = delegate(int p, int x, int y, int w, int[] vals, Func<int, string> name, Func<int> get, Action<int> set)
         {
-            var c = new ComboBox(); c.DropDownStyle = ComboBoxStyle.DropDownList; c.FlatStyle = FlatStyle.Flat; c.BackColor = card; c.ForeColor = white; foreach (int v in vals) c.Items.Add(name(v)); c.SetBounds(x, y, w, 28); pg[p].Controls.Add(c);
+            var c = new Liste(); c.DropDownStyle = ComboBoxStyle.DropDownList; c.FlatStyle = FlatStyle.Flat; c.BackColor = card; c.ForeColor = white; foreach (int v in vals) c.Items.Add(name(v)); c.SetBounds(x, y, w, 28); pg[p].Controls.Add(c);
             Action sync = delegate { busy = true; int best = 0; for (int i = 0; i < vals.Length; i++) if (Math.Abs(vals[i] - get()) < Math.Abs(vals[best] - get())) best = i; if (!c.DroppedDown && c.SelectedIndex != best) c.SelectedIndex = best; busy = false; };
             sync(); refresh.Add(sync); c.SelectedIndexChanged += delegate { if (!busy) set(vals[c.SelectedIndex]); };
         };
@@ -1371,7 +1374,7 @@ static partial class Program
         // Ansicht
         int gy = 0; foreach (var gr in Gruppen)
         {
-            var gl = lbl(0, gr.Name, 0, gy, 400, 24); gl.Font = bold; gl.ForeColor = gold; gy += 26;
+            var gl = lbl(0, gr.Name, 0, gy, 400, 24); gl.ForeColor = dim; gy += 26;
             for (int i = 0; i < gr.Views.Length; i++)
             {
                 int w = gr.Views[i]; var b = btn(0, ViewNames[w], (i % 4) * 160, gy + i / 4 * 36, 152, delegate { if (Z) ChooseZ(w); else Choose(w); }); b.Height = 32; b.Padding = Padding.Empty;
@@ -1380,7 +1383,7 @@ static partial class Program
             gy += (gr.Views.Length + 3) / 4 * 36 + 8;
         }
         btn(0, Sp.T("Einrichtungshilfe \u2026", "Setup assistant \u2026"), 0, 362, 200, Guide);
-        var turnB = btn(0, "", 320, 362, 312, delegate { if (Z) TurnZ(); else Turn(); }); turnB.Height = 34; turnB.Padding = Padding.Empty; Action turned = delegate { turnB.Text = Sp.T("Display drehen (", "Rotate display (") + Lage.Name(Z ? zHoch : Lage.Wunsch, Z ? zFlip : flip) + ")"; bool up = Z ? zHoch : Lage.Wunsch; int want = up ? 1024 : 860; if (f.ClientSize.Width != want) f.ClientSize = new Size(want, 640); box.SetBounds(up ? 868 : 200, up ? 16 : 12, up ? 136 : 520, up ? 566 : 125); box.SizeMode = PictureBoxSizeMode.Zoom; hint.Visible = up; }; turned(); refresh.Add(turned);
+        var turnB = btn(0, "", 320, 362, 312, delegate { if (Z) TurnZ(); else Turn(); }); turnB.Height = 34; turnB.Padding = Padding.Empty; Action turned = delegate { turnB.Text = Sp.T("Display drehen (", "Rotate display (") + Lage.Name(Z ? zHoch : Lage.Wunsch, Z ? zFlip : flip) + ")"; bool up = Z ? zHoch : Lage.Wunsch; int want = up ? 1104 : 944; if (f.ClientSize.Width != want) f.ClientSize = new Size(want, 704); box.SetBounds(up ? 944 : 236, 16, up ? 136 : 520, up ? 566 : 125); using (var rp = Stil.Rund(new RectangleF(0, 0, box.Width, box.Height), 20)) { var ar = box.Region; box.Region = new Region(rp); if (ar != null) ar.Dispose(); } box.SizeMode = PictureBoxSizeMode.Zoom; hint.Visible = up; }; turned(); refresh.Add(turned);
         title(13, Sp.T("Farbe", "Colour"), 0); lbl(13, Sp.T("Farbe vom Design:", "Design colour:"), 0, 42, 146, 24); int[] cols = Enumerable.Range(0, Tech.Names.Length).ToArray();
         cmb(13, 150, 38, 150, cols, delegate(int v) { return Tech.Names[v]; }, delegate { return Tech.Theme; }, delegate(int v) { if (v == Tech.Names.Length - 1) using (var cd = new ColorDialog()) { cd.FullOpen = true; cd.Color = Color.FromArgb(255, Color.FromArgb(Tech.Own)); if (cd.ShowDialog(f) == DialogResult.OK) { Tech.Own = cd.Color.ToArgb(); Set("FarbeEigen", Tech.Own); } } Tech.Theme = v; Set("Farbe", v); Marks.Kick = true; });
         title(14, Sp.T("Automatisch wechseln", "Switch automatically"), 0); var cy = lbl(14, "", 0, 38, 600, 24); Action cyr = delegate { int cc = Z ? zCycle : cycle; cy.Text = cc > 0 ? Sp.T("An, alle ", "On, every ") + Span(cc) : Sp.T("Aus, es bleibt immer bei einer Ansicht", "Off, it always stays on one view"); }; cyr(); refresh.Add(cyr);
@@ -1396,7 +1399,7 @@ static partial class Program
         lbl(1, Sp.T("Beste Bildgr\u00f6\u00dfe: 1920 \u00d7 462 Pixel f\u00fcrs ganze Display, 760 \u00d7 422 f\u00fcrs kantige Design. Lass die Dateien in ihrem Ordner liegen, das Programm l\u00e4dt sie von dort.", "Best picture size: 1920 \u00d7 462 pixels for the whole display, 760 \u00d7 422 for the angular design. Leave the files in their folder, the program loads them from there."), 0, 260, 630, 48).ForeColor = dim;
 
         // Wetter und Drucker
-        title(2, Sp.T("Wetter", "Weather"), 0); var wt = lbl(2, "", 0, 40, 400, 24); Action wtr = delegate { wt.Text = Weather.Lat == "" ? Sp.T("Noch kein Ort eingestellt", "No location set yet") : Weather.City + (Weather.Error != "" ? Sp.T(", gerade nicht erreichbar", ", can't be reached right now") : ""); }; wtr(); refresh.Add(wtr); btn(2, Sp.T("Ort \u00e4ndern \u2026", "Change location \u2026"), 430, 34, 200, PickCity);
+        title(2, Sp.T("Wetter", "Weather"), 0); var wt = lbl(2, "", 0, 33, 400, 24); Action wtr = delegate { wt.Text = Weather.Lat == "" ? Sp.T("Noch kein Ort eingestellt", "No location set yet") : Weather.City + (Weather.Error != "" ? Sp.T(", gerade nicht erreichbar", ", can't be reached right now") : ""); }; wtr(); refresh.Add(wtr); btn(2, Sp.T("Ort \u00e4ndern \u2026", "Change location \u2026"), 440, 31, 200, PickCity);
         title(2, Sp.T("3D-Drucker", "3D printer"), 92); var ds = lbl(2, "", 0, 130, 630, 44); Action dsr = delegate { ds.Text = Printer.Host == "" && CloudApi.Token == "" ? Sp.T("Nicht verbunden", "Not connected") : Printer.Status + (PrintInfo.On ? "\r\n" + PrintInfo.Text : ""); }; dsr(); refresh.Add(dsr);
         btn(2, Sp.T("\u00dcber die Cloud \u2026", "Through the cloud \u2026"), 0, 182, 200, PickCloud); btn(2, Sp.T("Eigenes Netzwerk \u2026", "Own network \u2026"), 214, 182, 200, PickPrinter);
         btn(2, Sp.T("Trennen", "Disconnect"), 430, 182, 200, delegate { if ((Printer.Host != "" || CloudApi.Token != "") && MessageBox.Show(f, Sp.T("Den Drucker wirklich vom Display trennen?", "Really disconnect the printer from the display?"), "Langblick", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes) { SetS("Drucker", ""); SaveToken(""); Printer.UseCloud(""); Printer.Status = Sp.T("Nicht verbunden", "Not connected"); } });
@@ -1405,7 +1408,7 @@ static partial class Program
         btn(2, Sp.T("Fertig-Meldung ausprobieren", "Try the finished message"), 0, 312, 260, delegate { if (doneJob == "") doneJob = Sp.T("Beispiel", "Example"); doneAt = DateTime.Now; doneUntil = doneAt.AddSeconds(10); });
 
         // Helligkeit
-        title(3, Sp.T("Helligkeit", "Brightness"), 0); var hl = lbl(3, "", 570, 46, 70, 24); var tb = new TrackBar(); tb.Minimum = 1; tb.Maximum = 20; tb.SetBounds(0, 38, 560, 45); tb.BackColor = bg; pg[3].Controls.Add(tb);
+        title(3, Sp.T("Helligkeit", "Brightness"), 0); var hl = lbl(3, "", 570, 46, 70, 24); var tb = new Regler(); tb.Minimum = 1; tb.Maximum = 20; tb.SetBounds(0, 38, 560, 36); pg[3].Controls.Add(tb);
         Action hr = delegate { busy = true; int br = Z ? zBright : bright; tb.Value = Math.Max(1, Math.Min(20, br / 5)); busy = false; hl.Text = br + " %"; }; hr(); refresh.Add(hr); tb.ValueChanged += delegate { if (!busy) { int br = tb.Value * 5; if (Z) { zBright = br; Set("AjazzHelligkeit", br); } else { bright = br; Set("Helligkeit", br); } hl.Text = br + " %"; } };
         title(3, Sp.T("Nachts", "At night"), 104); chk(3, Sp.T("Nachts dunkler machen oder ausschalten", "Dim or turn off at night"), 142, delegate { return nightOn; }, delegate(bool v) { nightOn = v; Set("Nacht", v ? 1 : 0); });
         var hrs = new int[24]; for (int i = 0; i < 24; i++) hrs[i] = i; Func<int, string> uhr = delegate(int v) { return v.ToString("00") + Sp.T(":00 Uhr", ":00"); };
@@ -1414,14 +1417,14 @@ static partial class Program
         title(3, Sp.T("Ausrichtung", "Orientation"), 288); chk(3, Sp.T("Bild auf den Kopf drehen", "Turn the picture upside down"), 326, delegate { return Z ? zFlip : flip; }, delegate(bool v) { if (Z) { zFlip = v; Set("AjazzGedreht", v ? 1 : 0); zRev++; } else { flip = v; Set("Gedreht", v ? 1 : 0); rev++; } });
 
         // System
-        title(4, "Start", 0); btn(4, Sp.T("Symbol auf den Desktop", "Desktop shortcut"), 430, 36, 200, delegate { MessageBox.Show(f, Link(Environment.SpecialFolder.DesktopDirectory, Application.ExecutablePath) ? Sp.T("Das Auge liegt jetzt auf deinem Desktop.", "The eye is now on your desktop.") : Sp.T("Das hat leider nicht geklappt.", "Sorry, that didn't work."), "Langblick"); });
-        chk(4, Sp.T("Neue Versionen im Internet suchen", "Look for new versions online"), 64, delegate { return Store.B("UpdateSuche", true); }, delegate(bool v) { Store.SetB("UpdateSuche", v); }); chk(4, Sp.T("Mit Windows starten", "Start with Windows"), 36, delegate { return Autostart; }, delegate(bool v) { Autostart = v; });
-        title(4, Sp.T("CPU-Temperatur", "CPU temperature"), 86); var cs = lbl(4, "", 0, 124, 410, 48); Action csr = delegate { cs.Text = Sensors.Cpu > 0 ? Sp.T("L\u00e4uft, gerade ", "Running, currently ") + Sensors.Cpu.ToString("0") + " \u00b0C" : Sensors.Status; }; csr(); refresh.Add(csr); btn(4, Sp.T("Einrichten \u2026", "Set up \u2026"), 430, 120, 200, SetupTemp);
+        title(4, "Start", 0); btn(4, Sp.T("Symbol auf den Desktop", "Desktop shortcut"), 430, 396, 200, delegate { MessageBox.Show(f, Link(Environment.SpecialFolder.DesktopDirectory, Application.ExecutablePath) ? Sp.T("Das Auge liegt jetzt auf deinem Desktop.", "The eye is now on your desktop.") : Sp.T("Das hat leider nicht geklappt.", "Sorry, that didn't work."), "Langblick"); });
+        chk(4, Sp.T("Neue Versionen im Internet suchen", "Look for new versions online"), 59, delegate { return Store.B("UpdateSuche", true); }, delegate(bool v) { Store.SetB("UpdateSuche", v); }); chk(4, Sp.T("Mit Windows starten", "Start with Windows"), 34, delegate { return Autostart; }, delegate(bool v) { Autostart = v; });
+        title(4, Sp.T("CPU-Temperatur und FPS", "CPU temperature and FPS"), 86); var cs = lbl(4, "", 0, 124, 410, 48); Action csr = delegate { cs.Text = Sensors.Cpu > 0 ? Sp.T("L\u00e4uft, gerade ", "Running, currently ") + Mass.Pc(Sensors.Cpu) : Sensors.Status; }; csr(); refresh.Add(csr); btn(4, Sp.T("Einrichten \u2026", "Set up \u2026"), 430, 120, 200, SetupTemp);
         title(4, Sp.T("4. Bildschirm (f\u00fcr Bastler, selbst einrichten)", "4th screen (for tinkerers, set up yourself)"), 186); var es = lbl(4, "", 0, 224, 410, 24); bool? exi = null; int exn = 0; Action esr = delegate { if (exi == null || exn++ % 20 == 0) exi = Extra.Installed; es.Text = exi.Value ? Sp.T("Zusatztreiber ist installiert", "Extra driver is installed") : Sp.T("Fremder Zusatztreiber n\u00f6tig, siehe Anleitung", "Third-party driver needed, see guide"); }; esr(); refresh.Add(esr); btn(4, Sp.T("Einrichten \u2026", "Set up \u2026"), 430, 218, 200, SetupExtra);
-        title(4, Sp.T("Hilfe", "Help"), 284); lbl(4, Sp.T("Klappt etwas nicht? Diagnose kopieren und auf der Projektseite einf\u00fcgen.", "Something not working? Copy the diagnostics and paste them on the project page."), 0, 322, 630, 24);
-        btn(4, Sp.T("Diagnose kopieren", "Copy diagnostics"), 0, 354, 200, CopyDiag); btn(4, Sp.T("Einstellungen sichern", "Back up settings"), 214, 354, 200, Backup); btn(4, Sp.T("Sicherung laden", "Load backup"), 430, 354, 200, Restore);
-        title(4, "Sprache / Language", 412); cmb(4, 0, 450, 200, new[] { 0, 1 }, delegate(int v) { return v == 0 ? "Deutsch" : "English"; }, delegate { return Sp.En ? 1 : 0; }, delegate(int v) { SetLanguage(v == 1); }); title(15, Sp.T("Welche Displays steuert Langblick?", "Which displays does Langblick control?"), 0); chk(15, "upHere D92", 38, delegate { return Akp.Other; }, delegate(bool v) { Store.SetB("UpHereMit", v); }); chk(15, "AJAZZ AKP02", 66, delegate { return Akp.Mine; }, delegate(bool v) { Store.SetB("AjazzMit", v); });
-        lbl(15, Sp.T("Ohne Haken l\u00e4sst Langblick das Display in Ruhe. Dann kannst du dort die Software vom Hersteller benutzen. Auf einem Display darf immer nur ein Programm laufen.", "Without a tick, Langblick leaves the display alone, so you can use the manufacturer's software there. Only one program may use a display at a time."), 0, 100, 630, 48).ForeColor = dim; NewPages(pg, refresh, head); Arrange(f, nav, pg); Chooser(f, refresh, card, acc);
+        title(4, Sp.T("Hilfe", "Help"), 284); lbl(4, Sp.T("Klappt etwas nicht? Der Knopf sammelt alles Wichtige, ohne pers\u00f6nliche Daten.", "Something not working? The button collects what matters, without personal data."), 0, 322, 630, 24);
+        btn(4, Sp.T("Fehler melden \u2026", "Report a problem \u2026"), 0, 354, 200, Melden); btn(4, Sp.T("Einstellungen sichern", "Back up settings"), 214, 354, 200, Backup); btn(4, Sp.T("Sicherung laden", "Load backup"), 430, 354, 200, Restore); btn(4, Sp.T("Was ist neu?", "What's new?"), 0, 396, 200, delegate { ZeigNeues(""); }); var vb = btn(4, "", 214, 396, 200, Zurueck.Fragen); Action vbr = delegate { vb.Visible = Zurueck.Da; if (vb.Visible) vb.Text = Zurueck.Knopf; }; vbr(); refresh.Add(vbr);
+        title(4, Sp.T("Sprache / Language", "Sprache / Language"), 454); cmb(4, 0, 492, 200, new[] { 0, 1, 2 }, delegate(int v) { return Sp.Namen[v]; }, delegate { return Sp.Art; }, delegate(int v) { SetLanguage(v); }); cmb(4, 214, 492, 240, new[] { 0, 1, 2 }, delegate(int v) { return Stil.Namen[v]; }, delegate { return Store.I("FensterArt", 0); }, delegate(int v) { Store.SetI("FensterArt", v); f.BeginInvoke((MethodInvoker)delegate { Stil.Laden(); var ort = f.Location; f.Close(); fullOnce = true; OpenSettings(); if (win != null) win.Location = ort; }); }); title(15, Sp.T("Welche Displays steuert Langblick?", "Which displays does Langblick control?"), 0); chk(15, "upHere D92", 38, delegate { return Akp.Other; }, delegate(bool v) { Store.SetB("UpHereMit", v); }); chk(15, "AJAZZ AKP02", 66, delegate { return Akp.Mine; }, delegate(bool v) { Store.SetB("AjazzMit", v); });
+        lbl(15, Sp.T("Ausgeschaltet l\u00e4sst Langblick das Display in Ruhe. Dann kannst du dort die Software vom Hersteller benutzen. Auf einem Display darf immer nur ein Programm laufen.", "Switched off, Langblick leaves the display alone, so you can use the manufacturer's software there. Only one program may use a display at a time."), 0, 100, 630, 48).ForeColor = dim; NewPages(pg, refresh, head); Arrange(f, nav, pg); Chooser(f, refresh, card, acc);
 
         var tm = new System.Windows.Forms.Timer(); tm.Interval = 500; Action live = delegate
         {
@@ -1430,15 +1433,7 @@ static partial class Program
         };
         tm.Tick += delegate { live(); }; tm.Start(); f.Disposed += delegate { tm.Dispose(); }; wantPreview = true; live(); return f;
     }
-    static void CopyDiag()
-    {
-        try
-        {
-            Clipboard.SetText("Version 1.0\r\nStatus: " + status + "\r\nDrucker: " + Printer.Status + " (" + Printer.State + ")\r\nCPU-Temperatur: " + Sensors.Status + "\r\nWetter: " + (Weather.Error == "" ? "ok" : Weather.Error) + "\r\nSmileys: " + Smiley.State + "\r\nMikro: " + Mic.State + "\r\nMaono: " + Maono.Report + "\r\nMusik: " + Music.Status + "\r\nHandy: " + Phone.Status + "\r\nAJAZZ-Display: " + Akp.State + "\r\nTempo: upHere " + D92.Pro + " Bilder/s, " + D92.Ms.ToString("0") + " ms, " + D92.Kb.ToString("0") + " KB; AJAZZ " + Akp.Pro + " Bilder/s, " + Akp.Ms.ToString("0") + " ms, " + Akp.Kb.ToString("0") + " KB; Zeichnen " + zMs.ToString("0") + " ms" + "\r\n4. Bildschirm: " + (Extra.Installed ? "Treiber da" : "kein Treiber") + "\r\n" + string.Join("\r\n", Hid.Paths().ToArray()) + "\r\n--- Protokoll\r\n" + Log.Tail());
-            MessageBox.Show(Sp.T("Kopiert. Jetzt auf der Projektseite mit Strg+V einf\u00fcgen.", "Copied. Now just paste it into the chat with Ctrl+V."), "Langblick");
-        }
-        catch (Exception e) { MessageBox.Show(e.Message, "Langblick"); }
-    }
+    static string Diagnose() { return "Version 1.1\r\nStatus: " + status + "\r\nDrucker: " + Printer.Status + " (" + Printer.State + ")\r\nCPU-Temperatur: " + Sensors.Status + "\r\nSpiel: " + (Game.Name == "" ? "keins" : Game.Name) + ", FPS " + Game.Fps.ToString("0") + ", " + Game.Stand + "\r\nWetter: " + (Weather.Error == "" ? "ok" : Weather.Error) + "\r\nRegen: " + Schauer.Quelle + ", " + Schauer.State + "\r\nSmileys: " + Smiley.State + "\r\nMikro: " + Mic.State + "\r\nMaono: " + Maono.Report + "\r\nMusik: " + Music.Status + "\r\nHandy: " + Phone.Status + "\r\nAJAZZ-Display: " + Akp.State + "\r\nTempo: upHere " + D92.Pro + " Bilder/s, " + D92.Ms.ToString("0") + " ms, " + D92.Kb.ToString("0") + " KB; AJAZZ " + Akp.Pro + " Bilder/s, " + Akp.Ms.ToString("0") + " ms, " + Akp.Kb.ToString("0") + " KB; Zeichnen " + zMs.ToString("0") + " ms" + "\r\n4. Bildschirm: " + (Extra.Installed ? "Treiber da" : "kein Treiber") + "\r\n" + string.Join("\r\n", Hid.Paths().ToArray()) + "\r\n--- Protokoll\r\n" + Log.Tail(); }
 
     // GIFs sind fertig verpackt: Bild auspacken, zurueckdrehen, Schilder malen, wieder einpacken
     static byte[] Marked(byte[] pack, bool other)
@@ -1508,14 +1503,14 @@ static partial class Program
                 if (h != null)
                 {
                     if (Marks.Kick) { Marks.Kick = false; tick = true; }
-                    if (tick) { RamPct = s.Ram; CheckDone(); Countdown.Tick(DateTime.Now); }
-                    bool night = nightOn && mode != 7 && !Party.Full && IsNight(DateTime.Now); int b = night ? nightLight : bright;
+                    if (tick) { RamPct = s.Ram; Game.Grad = s.GpuTemp > 0 ? s.GpuTemp : Sensors.Gpu; CheckDone(); Countdown.Tick(DateTime.Now); }
+                    bool night = nightOn && mode != 7 && !Party.Full && IsNight(DateTime.Now); int b = Licht.An ? 100 : night ? nightLight : bright;
                     if (b == 0) { if (sent != 0) { D92.Send(h, D92.Command("HAN")); sent = 0; } }
                     else if (sent == 0) { D92.Send(h, D92.Command("DIS")); sent = -1; }
                     if (b != sent) { D92.Send(h, D92.Command("LIG", 0, 0, (byte)b)); sent = b; }
                     if (chosen != mode || pace != cycle || seen != rev) { chosen = cur = mode; pace = cycle; nextView = now + cycle * 1000L; }
                     else if (cycle > 0 && now >= nextView) { cur = NextView(cur); nextView = now + cycle * 1000L; }
-                    int below = DateTime.Now < doneUntil ? 8 : autoPrint && Printer.Printing ? 5 : gameAuto && Game.Running ? 17 : cycle > 0 ? cur : mode, m = mode == 7 ? 7 : Party.Full ? 21 : Alert.For(false) ? 20 : below; string[] fs = files;
+                    int below = runde >= 0 ? runde : DateTime.Now < doneUntil ? 8 : autoPrint && Printer.Printing ? 5 : gameAuto && Game.Running ? 17 : cycle > 0 ? cur : mode, m = mode == 7 ? 7 : Party.Full ? 21 : Licht.An ? 29 : Auftakt.An(0) ? 26 : Alert.For(false) ? 20 : Tier.Da ? 23 : Tier.Ansicht(0, below, zOn && Akp.Both); string[] fs = files;
                     bool swap = seen != rev; if (m != lastMode) { lastMode = m; if (!swap) { swap = true; viewOnly = true; } }
                     if (swap) { nextFrame = 0; seen = rev; idx = viewOnly ? idx + 1 : 0; viewOnly = false; bad = 0; pic = null; if (vid != null) vid.Stop(); vid = null; if (back != null) back.Dispose(); back = null; tick = true; }
                     if (m != 7 && exOn) { exOn = false; Leave(); }
@@ -1583,8 +1578,8 @@ static partial class Program
                             Show(h, Painter.Note(fs.Length == 0 ? Sp.T("Noch kein Bild da", "No picture yet") : Sp.T("Das l\u00e4sst sich nicht zeigen", "This can't be shown"), Sp.T("Klick auf das Auge neben der Uhr, dann links auf \u201eInhalte\u201c", "Click the eye next to the clock, then \u201cContent\u201d on the left")));
                     }
                     shownView = m; bool deco = Party.Deco(m); if (!deco && plain != null) { plain.Dispose(); plain = null; }
-                    if (m == 18 || m == 19 || m == 21 || m == 23 || m == 11 && Film.On || m == 4 && Himmel.On && Weather.Now != null && !Look.Simple) { if (now >= nextFrame) { nextFrame = now + 70; var nv = m == 4 ? Pages.Wetter(DateTime.Now) : m == 21 ? Party.Fire(DateTime.Now) : NewView(m, s); if (deco) using (var ng = Graphics.FromImage(nv)) Party.Paint(ng, DateTime.Now); Show(h, nv); } }
-                    else if (tick && m != 2 && m != 7) { var nb = m >= 9 ? NewView(m, s) : m == 8 ? Pages.Fertig(doneJob, doneAt) : m == 6 ? Tech.Draw(s, DateTime.Now, back) : m == 4 ? Pages.Wetter(DateTime.Now) : m == 5 ? Pages.Drucker(DateTime.Now) : m == 1 ? Painter.Clock(DateTime.Now) : Painter.Draw(s, DateTime.Now, m == 3 ? back : null); if (deco) { if (plain != null) plain.Dispose(); plain = nb; } else Show(h, nb); }
+                    if (m == 26 || m == 29 || m == 27 || m == 18 || m == 19 || m == 21 || m == 23 || m == 11 && Film.On || m == 1 && Look.UhrLebt || m == 4 && Himmel.On && Weather.Now != null && !Look.Simple) { if (now >= nextFrame) { nextFrame = now + (m == 26 ? 45 : 70); var nv = m == 26 ? Auftakt.Bild(0) : m == 1 ? Look.Uhr(DateTime.Now) : m == 4 ? Pages.Wetter(DateTime.Now) : m == 21 ? Party.Fire(DateTime.Now) : NewView(m, s); if (deco) using (var ng = Graphics.FromImage(nv)) Party.Paint(ng, DateTime.Now); Show(h, nv); } }
+                    else if (tick && m != 2 && m != 7) { var nb = m >= 9 ? NewView(m, s) : m == 8 ? Pages.Fertig(doneJob, doneAt) : m == 6 ? Tech.Draw(s, DateTime.Now, back) : m == 4 ? Pages.Wetter(DateTime.Now) : m == 5 ? Pages.Drucker(DateTime.Now) : m == 1 ? Look.Uhr(DateTime.Now) : Painter.Draw(s, DateTime.Now, m == 3 ? back : null); if (deco) { if (plain != null) plain.Dispose(); plain = nb; } else Show(h, nb); }
                     // Feiertag: das Grundbild bleibt eine Sekunde stehen, nur die Teilchen bewegen sich
                     if (deco && plain != null && m != 18 && m != 19 && now >= nextFrame) { nextFrame = now + 80; Show(h, Party.Over(plain)); }
                     if (!Akp.Is(h)) StepZ(s, m, below, tick, night, clock.ElapsedMilliseconds);
@@ -1612,7 +1607,7 @@ static partial class Program
     static Form Box(string title, int height)
     {
         var f = new Form(); f.Text = title; f.TopMost = true; f.FormBorderStyle = FormBorderStyle.FixedDialog; f.MaximizeBox = f.MinimizeBox = false;
-        f.StartPosition = FormStartPosition.CenterScreen; f.AutoScaleMode = AutoScaleMode.None; f.ClientSize = new Size(480, height); f.Font = new Font("Segoe UI", 15, GraphicsUnit.Pixel); return f;
+        f.StartPosition = FormStartPosition.CenterScreen; f.AutoScaleMode = AutoScaleMode.None; f.ClientSize = new Size(480, height); f.Font = new Font("Segoe UI", 15, GraphicsUnit.Pixel); f.BackColor = Stil.Karte; f.ForeColor = Stil.Text; Stil.Fenster(f); return f;
     }
     static void SetS(string n, string v) { using (var k = Registry.CurrentUser.CreateSubKey(Key)) k.SetValue(n, v); }
     static string GetS(string n) { try { using (var k = Registry.CurrentUser.OpenSubKey(Key)) return k == null ? "" : k.GetValue(n) as string ?? ""; } catch { return ""; } }
@@ -1627,9 +1622,9 @@ static partial class Program
             foreach (int v in Order) list.Items.Add(ViewNames[v], (nowSet & 1 << v) != 0);
             var l2 = new Label(); l2.Text = Sp.T("Wechseln alle:", "Switch every:"); l2.SetBounds(16, 329, 120, 24); f.Controls.Add(l2);
             int[] sec = { 0, 30, 60, 120, 180, 300, 600, 900 }; string[] txt = { Sp.T("Aus (nicht wechseln)", "Off (don't switch)"), Sp.T("30 Sekunden", "30 seconds"), Sp.T("1 Minute", "1 minute"), Sp.T("2 Minuten", "2 minutes"), Sp.T("3 Minuten", "3 minutes"), Sp.T("5 Minuten", "5 minutes"), Sp.T("10 Minuten", "10 minutes"), Sp.T("15 Minuten", "15 minutes") };
-            var time = new ComboBox(); time.DropDownStyle = ComboBoxStyle.DropDownList; time.Items.AddRange(txt); time.SelectedIndex = Math.Max(0, Array.IndexOf(sec, nowSec == 0 && Get(z ? "AjazzWechsel" : "AutoWechsel", -1) < 0 ? 120 : nowSec)); time.SetBounds(146, 326, 220, 28); f.Controls.Add(time);
+            var time = new Liste(); time.DropDownStyle = ComboBoxStyle.DropDownList; time.Items.AddRange(txt); time.SelectedIndex = Math.Max(0, Array.IndexOf(sec, nowSec == 0 && Get(z ? "AjazzWechsel" : "AutoWechsel", -1) < 0 ? 120 : nowSec)); time.SetBounds(146, 326, 220, 28); f.Controls.Add(time);
             var info = new Label(); info.Text = Sp.T("Ansichten ohne Daten werden \u00fcbersprungen, zum Beispiel Musik, wenn nichts l\u00e4uft.", "Views without data are skipped, for example Music when nothing is playing."); info.SetBounds(16, 366, 450, 44); f.Controls.Add(info);
-            var ok = new Button(); ok.Text = Sp.T("Speichern", "Save"); ok.SetBounds(324, 420, 140, 32); f.Controls.Add(ok); f.AcceptButton = ok;
+            var ok = new Knopf(); ok.Text = Sp.T("Speichern", "Save"); ok.SetBounds(324, 420, 140, 32); f.Controls.Add(ok); f.AcceptButton = ok;
             ok.Click += delegate
             {
                 int set = 0, n = 0; for (int i = 0; i < Order.Length; i++) if (list.GetItemChecked(i)) { set |= 1 << Order[i]; n++; }
@@ -1649,9 +1644,9 @@ static partial class Program
             var hits = new List<string[]>();
             var l = new Label(); l.Text = Sp.T("Ort oder Postleitzahl, nur f\u00fcrs Wetter. Dann auf Suchen klicken:", "Town or postcode, only for the weather. Then click Search:"); l.SetBounds(16, 14, 450, 24); f.Controls.Add(l);
             var t = new TextBox(); t.SetBounds(16, 42, 330, 28); f.Controls.Add(t);
-            var go = new Button(); go.Text = Sp.T("Suchen", "Search"); go.SetBounds(356, 40, 108, 30); f.Controls.Add(go);
+            var go = new Knopf(); go.Text = Sp.T("Suchen", "Search"); go.SetBounds(356, 40, 108, 30); f.Controls.Add(go);
             var list = new ListBox(); list.SetBounds(16, 82, 448, 160); f.Controls.Add(list);
-            var ok = new Button(); ok.Text = Sp.T("\u00dcbernehmen", "Apply"); ok.SetBounds(324, 254, 140, 32); ok.Enabled = false; f.Controls.Add(ok); f.AcceptButton = go;
+            var ok = new Knopf(); ok.Text = Sp.T("\u00dcbernehmen", "Apply"); ok.SetBounds(324, 254, 140, 32); ok.Enabled = false; f.Controls.Add(ok); f.AcceptButton = go;
             go.Click += delegate
             {
                 list.Items.Clear(); hits.Clear(); ok.Enabled = false; f.Cursor = Cursors.WaitCursor;
@@ -1677,15 +1672,15 @@ static partial class Program
         {
             Action<string, int, int> txt = delegate(string t, int y, int h) { var l = new Label(); l.UseMnemonic = false; l.Text = t; l.SetBounds(16, y, 446, h); f.Controls.Add(l); };
             txt(Sp.T("Das musst du selbst einrichten. N\u00f6tig ist der fremde, kostenlose \u201eVirtual Display Driver\u201c. Er kommt nicht von Langblick, ist auf Englisch und noch eine Testversion. Langblick l\u00e4uft vollst\u00e4ndig ohne ihn. Mehr dazu steht in der Anleitung.", "You have to set this up yourself. It needs the free third-party \u201cVirtual Display Driver\u201d. It is not made by Langblick and is still a test version. Langblick works completely without it. The guide has more details."), 12, 110);
-            var open = new Button(); open.Text = Sp.T("1. Download-Seite \u00f6ffnen", "1. Open download page"); open.SetBounds(16, 138, 300, 32); f.Controls.Add(open);
+            var open = new Knopf(); open.Text = Sp.T("1. Download-Seite \u00f6ffnen", "1. Open download page"); open.SetBounds(16, 138, 300, 32); f.Controls.Add(open);
             txt(Sp.T("2. Unter \u201eAssets\u201c (= Dateien) \u201eVirtual Driver Control\u201c laden, falls n\u00f6tig entpacken und starten.", "2. Under \u201cAssets\u201d, download \u201cVirtual Driver Control\u201d, unzip it if necessary and start it."), 180, 44);
             txt(Sp.T("3. Links \u201eDashboard\u201c (= \u00dcbersicht), dann \u201eDownload & install\u201c (= laden und installieren) anklicken und die Windows-Frage mit Ja best\u00e4tigen. Warten, bis \u201eDriver online\u201c (= Treiber l\u00e4uft) da steht.", "3. Click \u201cDashboard\u201d on the left, then \u201cDownload & install\u201d, and answer Yes when Windows asks. Wait until it says \u201cDriver online\u201d."), 230, 84);
             txt(Sp.T("4. Eine eigene Aufl\u00f6sung anlegen (\u201ecustom resolution\u201c): Breite 1920, H\u00f6he 462, 60 Hz. Die Anzahl der Bildschirme (\u201edisplay count\u201c) bleibt auf 1.", "4. Create a custom resolution: width 1920, height 462, 60 Hz. Leave the display count at 1."), 320, 64);
             txt(Sp.T("5. Hier pr\u00fcfen. Danach im Men\u00fc \u201e4. Bildschirm\u201c anklicken. W\u00e4hlst du eine andere Ansicht, meldet sich der Bildschirm wieder ab.", "5. Check here. Then click \u201c4th screen\u201d in the menu. When you choose another view, the screen signs off again."), 390, 64);
-            var ok = new Button(); ok.Text = Sp.T("Pr\u00fcfen", "Check"); ok.SetBounds(16, 462, 300, 32); f.Controls.Add(ok);
+            var ok = new Knopf(); ok.Text = Sp.T("Pr\u00fcfen", "Check"); ok.SetBounds(16, 462, 300, 32); f.Controls.Add(ok);
             var info = new Label(); info.SetBounds(16, 506, 446, 100); f.Controls.Add(info);
             open.Click += delegate { try { Process.Start("https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/latest"); } catch (Exception e) { info.Text = e.Message; } };
-            var man = new Button(); man.Text = Sp.T("Anleitung", "Guide"); man.SetBounds(330, 138, 132, 32); man.Click += delegate { Anleitung.Open(); }; f.Controls.Add(man);
+            var man = new Knopf(); man.Text = Sp.T("Anleitung", "Guide"); man.SetBounds(330, 138, 132, 32); man.Click += delegate { Anleitung.Open(); }; f.Controls.Add(man);
             ok.Click += delegate { info.Text = Extra.Installed ? Sp.T("Super, der Treiber ist da! Jetzt im Men\u00fc \u201e4. Bildschirm\u201c anklicken.", "Great, the driver is there! Now click \u201c4th screen\u201d in the menu.") : Sp.T("Windows meldet den Treiber noch nicht. Steht im anderen Programm \u201eDriver online\u201c?", "Windows doesn't report the driver yet. Does the other program say \u201cDriver online\u201d?"); };
             f.ShowDialog();
         }
@@ -1693,9 +1688,9 @@ static partial class Program
 
     static void SetupTemp()
     {
-        using (var d = new Dlg(Sp.T("CPU-Temperatur", "CPU temperature"), 430))
+        using (var d = new Dlg(Sp.T("CPU-Temperatur und FPS", "CPU temperature and FPS"), 430))
         {
-            d.T(Sp.T("Langblick kann die Temperatur selbst messen, das Programm LibreHardwareMonitor brauchst du dann nicht mehr. Es wird beendet und aus dem Autostart genommen, sobald die eigene Messung l\u00e4uft.", "Langblick can measure the temperature itself, so you no longer need the program LibreHardwareMonitor. It will be closed and removed from startup as soon as Langblick's own measurement is running."), 12, 88);
+            d.T(Sp.T("Langblick kann Temperatur und FPS in Spielen selbst messen, das Programm LibreHardwareMonitor brauchst du dann nicht mehr. Es wird beendet und aus dem Autostart genommen, sobald die eigene Messung l\u00e4uft.", "Langblick can measure temperature and game FPS itself, so you no longer need the program LibreHardwareMonitor. It will be closed and removed from startup as soon as Langblick's own measurement is running."), 12, 88);
             d.T(Sp.T("Windows fragt dabei einmal um Erlaubnis und nennt den Herausgeber unbekannt. Das ist normal, weil das Programm auf deinem PC gebaut wurde.", "Windows asks for permission once and calls the publisher unknown. That is normal, because the program was built on your PC."), 104, 66);
             d.B(Messdienst.Installed ? Sp.T("Neu einbauen", "Reinstall") : Sp.T("Einbauen", "Install"), 16, 178, 214, delegate { d.Run(Sp.T("Wird eingebaut, das dauert bis zu 20 Sekunden \u2026", "Installing, this takes up to 20 seconds \u2026"), delegate { return Messdienst.Ask(Application.ExecutablePath, true); }, delegate(string r) { d.Info.Text = r == "" ? Sp.T("Super, die Messung l\u00e4uft!", "Great, the measurement is running!") : r; }); });
             d.B(Sp.T("Ausbauen", "Remove"), 248, 178, 214, delegate { if (!Messdienst.Installed) { d.Info.Text = Sp.T("Es ist nichts eingebaut.", "Nothing is installed."); return; } d.Run(Sp.T("Wird entfernt \u2026", "Removing \u2026"), delegate { return Messdienst.Ask(Application.ExecutablePath, false); }, delegate(string r) { d.Info.Text = r == "" ? Sp.T("Der Messdienst ist entfernt.", "The sensor service has been removed.") : r; }); });
@@ -1712,7 +1707,7 @@ static partial class Program
         using (var f = Box(Sp.T("3D-Drucker \u00fcber die Cloud verbinden", "Connect 3D printer through the cloud"), 470))
         {
             Action<string, int, int> txt = delegate(string t, int y, int h) { var l = new Label(); l.Text = t; l.SetBounds(16, y, 450, h); f.Controls.Add(l); };
-            Func<string, int, Button> btn = delegate(string t, int y) { var b = new Button(); b.Text = t; b.SetBounds(16, y, 300, 32); f.Controls.Add(b); return b; };
+            Func<string, int, Button> btn = delegate(string t, int y) { var b = new Knopf(); b.Text = t; b.SetBounds(16, y, 300, 32); f.Controls.Add(b); return b; };
             txt(Sp.T("1. Seite \u00f6ffnen und mit deinem Anycubic-Konto anmelden. Warte, bis du deine Dateien siehst.", "1. Open the page and sign in with your Anycubic account. Wait until you see your files."), 12, 42);
             var open = btn(Sp.T("Anycubic-Seite \u00f6ffnen", "Open Anycubic page"), 56);
             txt(Sp.T("2. Befehl kopieren. Dann auf der Anycubic-Seite F12 dr\u00fccken, oben auf \u201eKonsole\u201c klicken, unten mit Strg+V einf\u00fcgen und Enter dr\u00fccken.", "2. Copy the command. Then press F12 on the Anycubic page, click \u201cConsole\u201d at the top, paste at the bottom with Ctrl+V and press Enter."), 100, 64);
@@ -1769,6 +1764,7 @@ static partial class Program
     static void Main(string[] a)
     {
         if (a.Length == 1 && a[0] == "--smiley-test") Environment.Exit(Smiley.Test());
+        if (a.Length >= 2 && a[1] == "--still" && (a[0] == "--installieren" || a[0] == "--update")) { Setup.Still(); return; }
         if (a.Length == 1 && Messdienst.Command(a[0])) return;
         // Heisst die Datei "...Setup...", ist sie das Installationsprogramm. Setup, Programm und Entfernen sind dieselbe Datei, so gilt eine Signatur fuer alles.
         if ((a.Length == 0 || a[0] == "--update") && Path.GetFileName(Application.ExecutablePath).IndexOf("Setup", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -1781,7 +1777,7 @@ static partial class Program
         bool first; var mutex = new Mutex(true, "Langblick", out first);
         if (a.Length == 1 && a[0] == "--beenden") { if (!first) quit.Set(); return; }
 if (!first) { open.Set(); return; }
-        Application.EnableVisualStyles(); quit.Reset(); open.Reset(); bool fresh = Fresh || Store.B("HilfeOffen", false); Store.SetB("HilfeOffen", false); try { File.Delete(Path.Combine(Setup.Data, "neu.exe")); } catch (Exception) { } if (a.Length == 1 && a[0] == "--fenster") open.Set(); var qt = new System.Windows.Forms.Timer(); qt.Interval = 300; qt.Tick += delegate { if (quit.WaitOne(0)) Application.Exit(); else if (fresh) { fresh = false; open.Reset(); Guide(); } else if (open.WaitOne(0)) OpenSettings(); }; qt.Start();
+        Application.EnableVisualStyles(); Zurueck.Wache(); quit.Reset(); open.Reset(); bool neu = Store.S("NeuAb", "") != ""; bool fresh = Fresh || Store.B("HilfeOffen", false); Store.SetB("HilfeOffen", false); try { File.Delete(Path.Combine(Setup.Data, "neu.exe")); } catch (Exception) { } if (a.Length >= 1 && a[0] == "--fenster") open.Set(); var qt = new System.Windows.Forms.Timer(); qt.Interval = 300; qt.Tick += delegate { if (quit.WaitOne(0)) Application.Exit(); else if (Klang.Laeuft) return; else if (fresh) { fresh = false; open.Reset(); Guide(); } else if (open.WaitOne(0)) { if (neu) { neu = false; string na = Store.S("NeuAb", ""); Store.SetS("NeuAb", ""); ZeigNeues(na); } else OpenSettings(); } }; qt.Start();
         bright = Math.Max(5, Math.Min(100, Get("Helligkeit", 80))); flip = Get("Gedreht", 0) == 1; Lage.Hoch = Lage.Wunsch = Get("Hochkant", 0) == 1;
         mode = Get("Ansicht", 0); if (mode != 7 && !Order2.Contains(mode)) mode = 9; every = Math.Max(5, Get("Wechsel", 30)); whole = Get("GanzesBild", 0) == 1;
         try { using (var k = Registry.CurrentUser.OpenSubKey(Key)) { var f = k == null ? null : k.GetValue("Bilder") as string[]; if (f != null) files = f; } } catch { }
@@ -1801,17 +1797,19 @@ if (!first) { open.Set(); return; }
         LoadZ(); TrayZ(menu); cycle = Math.Max(0, Get("AutoWechsel", 0)); cycleSet = Get("AutoAnsichten", cycleSet) & ~(1 << 10 | 1 << 13); Tech.Theme = Get("Farbe", 0); Tech.Own = Get("FarbeEigen", Tech.Own); soft = Get("Weich", 1) == 1;
         doneOn = Get("DruckFertig", 1) == 1; nightOn = Get("Nacht", 0) == 1; nightFrom = Get("NachtVon", 22); nightTo = Get("NachtBis", 7); nightLight = Get("NachtHell", 10);
         menu.Items.Add(new ToolStripSeparator()); var mi = new ToolStripMenuItem(Sp.T("Mikro stumm", "Mute mic")); mi.Click += delegate { Mic.Flip(); }; menu.Items.Add(mi); var mu = new ToolStripMenuItem(Sp.T("M\u00fclltonne steht drau\u00dfen", "The bin is out")); mu.Click += delegate { Muell.Finish(); }; menu.Items.Add(mu); menu.Opening += delegate { mi.Checked = Mic.Muted; mi.Enabled = Mic.Found; mu.Visible = Muell.Due(DateTime.Now) != ""; }; menu.Items.Add(Sp.T("Display drehen", "Rotate display"), null, delegate { Turn(); }); var sm = new ToolStripMenuItem(Sp.T("Haustier streicheln", "Stroke pet")); sm.Click += delegate { Tier.Pet(); }; menu.Items.Add(sm); menu.Opening += delegate { sm.Visible = Showing(23); }; var um = new ToolStripMenuItem("Update"); um.Font = new Font(um.Font, FontStyle.Bold); um.Click += delegate { Update.Go(); }; menu.Items.Insert(2, um); menu.Opening += delegate { um.Visible = Update.Ready != ""; um.Text = Sp.T("Update auf ", "Install update ") + Update.Ready + Sp.T(" installieren", ""); };
-        var icon = new NotifyIcon(); try { icon.Icon = Symbol.Tray(); } catch { icon.Icon = MakeIcon(); } icon.Text = "Langblick"; icon.ContextMenuStrip = menu; icon.Visible = true; Update.Watch(icon); icon.MouseClick += delegate(object o, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenSettings(); };
+        var icon = new NotifyIcon(); try { icon.Icon = Symbol.Tray(); } catch { icon.Icon = MakeIcon(); } icon.Text = "Langblick"; icon.ContextMenuStrip = menu; icon.Visible = true; Update.Watch(icon); icon.BalloonTipClicked += delegate { if (Selbst.Geklickt()) { neu = false; string na = Store.S("NeuAb", ""); Store.SetS("NeuAb", ""); ZeigNeues(na); } }; icon.MouseClick += delegate(object o, MouseEventArgs e) { if (e.Button == MouseButtons.Left) OpenSettings(); };
         menu.Opening += delegate
         {
             st.Text = status; for (int i = 0; i < views.Count; i++) views[i].Checked = (int)views[i].Tag == mode;
         };
-        var ms = new System.Windows.Forms.Timer(); ms.Interval = 250; ms.Tick += delegate { try { Schild.Tick(); } catch (Exception e) { Log.Add("Schild", e); ms.Stop(); } }; ms.Start(); var th = new Thread(Worker); th.IsBackground = true; th.Start();
+        var ms = new System.Windows.Forms.Timer(); ms.Interval = 250; ms.Tick += delegate { try { Schild.Tick(); Leuchtrand.Tick(); Selbst.Tick(icon); } catch (Exception e) { Log.Add("Schild", e); ms.Stop(); } }; ms.Start(); var th = new Thread(Worker); th.IsBackground = true; th.Start();
+        // Startet Windows das Programm, bleiben Monitor und Ton aus. Aeltere Eintraege im Autostart kennen das noch nicht
+        try { if (Autostart) Autostart = true; } catch (Exception e) { Log.Add("Autostart", e); } if (!a.Contains("--still")) Klang.Start();
         menu.Items.Add(Sp.T("Anleitung", "Guide"), null, delegate { Anleitung.Open(); }); menu.Items.Add(Sp.T("Beenden", "Exit"), null, delegate { Application.Exit(); });
         var tm = new System.Windows.Forms.Timer(); tm.Interval = 5000;
         tm.Tick += delegate { tm.Stop(); icon.ShowBalloonTip(5000, "Langblick", status, ToolTipIcon.Info); }; tm.Start();
         Application.Run();
-        stop = true; Phone.Stop(); th.Join(3000); icon.Visible = false; mutex.ReleaseMutex(); mutex.Close(); if (Restart) Process.Start(Application.ExecutablePath, "--fenster");
+        Zurueck.Gut(); stop = true; Jahr.Speichern(); Phone.Stop(); th.Join(3000); icon.Visible = false; mutex.ReleaseMutex(); mutex.Close(); if (Restart) Process.Start(Application.ExecutablePath, "--fenster --still");
     }
 
 }

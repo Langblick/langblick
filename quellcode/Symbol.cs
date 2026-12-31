@@ -7,4 +7,26 @@ static class Symbol
     public static byte[] Bytes() { using (var a = new System.IO.Compression.GZipStream(new System.IO.MemoryStream(System.Convert.FromBase64String(Ico)), System.IO.Compression.CompressionMode.Decompress)) using (var b = new System.IO.MemoryStream()) { a.CopyTo(b); return b.ToArray(); } }
     public static System.Drawing.Icon Get() { if (ic == null) ic = new System.Drawing.Icon(new System.IO.MemoryStream(Bytes()), 64, 64); return ic; }
     public static System.Drawing.Icon Tray() { return new System.Drawing.Icon(new System.IO.MemoryStream(Bytes()), System.Windows.Forms.SystemInformation.SmallIconSize); }
+    // Gelber Punkt am Auge, solange ein Update bereitliegt
+    static System.Drawing.Icon normal, punkt, punktGross; static string stand = "";
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool DestroyIcon(System.IntPtr h);
+    public static System.Drawing.Bitmap MitPunkt(int px)
+    {
+        var b = new System.Drawing.Bitmap(px, px, System.Drawing.Imaging.PixelFormat.Format32bppArgb); using (var g = System.Drawing.Graphics.FromImage(b)) using (var q = new System.Drawing.Bitmap(new System.IO.MemoryStream(System.Convert.FromBase64String(Png))))
+        {
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic; g.DrawImage(q, 0, 0, px, px); g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias; float d = px * 0.5f, r = System.Math.Max(1f, px * 0.07f), x = px - d - 0.5f;
+            using (var s = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(10, 14, 32))) g.FillEllipse(s, x, 0, d, d); using (var s = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(255, 232, 0))) g.FillEllipse(s, x + r, r, d - 2 * r, d - 2 * r);
+        }
+        return b;
+    }
+    static System.Drawing.Icon Bauen(int px) { using (var b = MitPunkt(px)) { System.IntPtr h = b.GetHicon(); try { using (var i = System.Drawing.Icon.FromHandle(h)) return (System.Drawing.Icon)i.Clone(); } finally { try { DestroyIcon(h); } catch (System.EntryPointNotFoundException) { } } } }
+    public static void Punkt(System.Windows.Forms.NotifyIcon t, string version)
+    {
+        try
+        {
+            if (t != null && stand != version) { if (normal == null) normal = t.Icon; if (version != "" && punkt == null) punkt = Bauen(System.Windows.Forms.SystemInformation.SmallIconSize.Width); t.Icon = version == "" ? normal : punkt; t.Text = version == "" ? "Langblick" : "Langblick: " + Sp.T("Update auf ", "Install update ") + version; stand = version; }
+            if (version != "" && punktGross == null) punktGross = Bauen(32); foreach (System.Windows.Forms.Form f in System.Windows.Forms.Application.OpenForms) if (f.ShowInTaskbar && f.ShowIcon) { if (version != "" && f.Icon != punktGross) f.Icon = punktGross; else if (version == "" && punktGross != null && f.Icon == punktGross) f.Icon = Get(); }
+        }
+        catch (System.Exception e) { Log.Add("Symbol", e); }
+    }
 }

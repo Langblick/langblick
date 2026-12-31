@@ -11,7 +11,7 @@ using Microsoft.Win32;
 
 static class Setup
 {
-    public const string Version = "1.0"; const string Un = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Langblick", RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    public const string Version = "1.1"; const string Un = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Langblick", RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     // Data: fester Ort fuer Protokoll und Bauteile. Der Programmordner selbst ist frei waehlbar.
     public static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Langblick"); static string dir = Current(); static string Exe { get { return Path.Combine(dir, "Langblick.exe"); } }
     static string Current()
@@ -40,7 +40,7 @@ static class Setup
     // Liefert einen Hinweis, wenn nur ein Symbol nicht geklappt hat
     public static string Install(bool desk, bool auto, bool temp, Action<int, string> step)
     {
-        step(10, Sp.T("Alte Version wird beendet \u2026", "Closing the old version \u2026")); Choose(dir); Directory.CreateDirectory(Data); StopApp();
+        step(10, Sp.T("Alte Version wird beendet \u2026", "Closing the old version \u2026")); Choose(dir); Directory.CreateDirectory(Data); StopApp(); string alt = ""; try { using (var k = Registry.CurrentUser.OpenSubKey(Un)) if (k != null) alt = k.GetValue("DisplayVersion") as string; } catch (Exception) { } Zurueck.Merken(before, alt);
         step(35, Sp.T("Programm wird kopiert \u2026", "Copying program \u2026")); for (int i = 0; ; i++) try { File.WriteAllBytes(Exe, File.ReadAllBytes(Application.ExecutablePath)); break; } catch (IOException) { if (i >= 12) throw; Thread.Sleep(400); } catch (UnauthorizedAccessException) { if (i >= 12) throw; Thread.Sleep(400); }
         string ico = Path.Combine(dir, "Langblick.ico"); File.WriteAllBytes(ico, Symbol.Bytes());
         step(60, Sp.T("Symbole werden angelegt \u2026", "Creating icons \u2026")); bool ok = Program.Link(Environment.SpecialFolder.Programs, Exe); if (desk) ok &= Program.Link(Environment.SpecialFolder.DesktopDirectory, Exe); else File.Delete(Path.Combine(Desktop, "Langblick.lnk"));
@@ -55,6 +55,12 @@ static class Setup
         string note = ok ? "" : Sp.T("Ein Symbol lie\u00df sich nicht anlegen, der Rest ist fertig.", "One icon could not be created, everything else is done."); if (temp) { step(90, Sp.T("Temperaturmessung wird eingebaut, Windows fragt gleich \u2026", "Installing temperature measurement, Windows will ask in a moment \u2026")); string m = Messdienst.Ask(Exe, true); if (m != "") note = m; }
         step(100, Sp.T("Fertig", "Done")); return note;
     }
+    // Ohne Fenster, fuer automatische Updates. Klappt etwas nicht, laeuft danach die bisherige Version weiter
+    public static void Still()
+    {
+        bool gut = false; try { Install(File.Exists(Path.Combine(Desktop, "Langblick.lnk")), Run, false, delegate { }); gut = true; } catch (Exception e) { Log.Add("Update", e); }
+        if (gut) Store.SetB("StillNeu", true); bool zu = !Store.B("FensterWieder", false); Store.SetB("FensterWieder", false); try { Process.Start(File.Exists(Exe) ? Exe : before, zu ? "--still" : "--fenster --still"); } catch (Exception e) { Log.Add("Update", e); }
+    }
     public static string Remove(bool settings)
     {
         string note = Messdienst.Installed ? Messdienst.Ask(Application.ExecutablePath, false) : ""; StopApp(); foreach (string f in new[] { Path.Combine(Desktop, "Langblick.lnk"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Langblick.lnk") }) try { File.Delete(f); } catch (Exception) { }
@@ -64,22 +70,22 @@ static class Setup
     // Das laufende Programm kann sich nicht selbst loeschen, das erledigt danach die Windows-Konsole. Nur unsere eigenen Dateien.
     static void Sweep()
     {
-        if (dir != Data) Sweep(dir, ""); Sweep(Data, " Langblick.cs neu.exe app.ico Muell.ics Protokoll.txt Deinstallieren.exe Quellcode\\*.cs 2>nul & rmdir Quellcode");
+        if (dir != Data) Sweep(dir, ""); Sweep(Data, " Langblick.cs neu.exe app.ico Muell.ics Protokoll.txt Deinstallieren.exe Quellcode\\*.cs Vorige\\Langblick.exe 2>nul & rmdir Quellcode 2>nul & rmdir Vorige");
     }
     static void Sweep(string at, string more)
     {
         if (!Directory.Exists(at)) return; var p = new ProcessStartInfo("cmd.exe", "/c ping -n 4 127.0.0.1 >nul & del /q Langblick.exe Langblick.ico" + more + " 2>nul & cd .. & rmdir \"" + Path.GetFileName(at) + "\" 2>nul"); p.WorkingDirectory = at; p.CreateNoWindow = true; p.UseShellExecute = false; Process.Start(p);
     }
 
-    static readonly Color bg = Color.FromArgb(30, 31, 36), card = Color.FromArgb(48, 50, 58), acc = Color.FromArgb(72, 84, 210), white = Color.FromArgb(240, 240, 244), dim = Color.FromArgb(165, 168, 180), gold = Color.FromArgb(255, 176, 0);
+    static readonly Color bg = Stil.Grund, card = Stil.Feld, acc = Stil.Akzent, white = Stil.Text, dim = Stil.Leise, gold = Stil.Gold;
     static Label Text(Form f, string t, int x, int y, int w, int h, float size, Color c, bool bold) { var l = new Label(); l.Text = t; l.SetBounds(x, y, w, h); l.ForeColor = c; l.Font = new Font("Segoe UI", size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel); f.Controls.Add(l); return l; }
-    static CheckBox Check(Form f, string t, int y, bool on) { var c = new CheckBox(); c.Text = t; c.Checked = on; c.ForeColor = white; c.SetBounds(204, y, 390, 28); f.Controls.Add(c); return c; }
-    static Button Push(Form f, string t, int x, int w, Color c) { var b = new Button(); b.Text = t; b.FlatStyle = FlatStyle.Flat; b.FlatAppearance.BorderSize = 0; b.BackColor = c; b.ForeColor = white; b.SetBounds(x, 346, w, 38); f.Controls.Add(b); return b; }
+    static CheckBox Check(Form f, string t, int y, bool on) { var c = new Schalter(); c.Text = t; c.Checked = on; c.ForeColor = white; c.SetBounds(204, y, 390, 28); f.Controls.Add(c); return c; }
+    static Button Push(Form f, string t, int x, int w, Color c) { var b = new Knopf(); b.Text = t; b.FlatStyle = FlatStyle.Flat; b.FlatAppearance.BorderSize = 0; b.BackColor = c; b.ForeColor = white; b.SetBounds(x, 346, w, 38); f.Controls.Add(b); return b; }
     static Form Window(string title)
     {
-        var f = new Form(); f.Text = title; f.BackColor = bg; f.ForeColor = white; f.Font = new Font("Segoe UI", 15, GraphicsUnit.Pixel); f.FormBorderStyle = FormBorderStyle.FixedDialog; f.MaximizeBox = false; f.StartPosition = FormStartPosition.CenterScreen; f.AutoScaleMode = AutoScaleMode.None; f.ClientSize = new Size(620, 400); try { f.Icon = Symbol.Get(); } catch (Exception) { }
+        var f = new Form(); f.Text = title; f.BackColor = bg; f.ForeColor = white; f.Font = new Font("Segoe UI", 15, GraphicsUnit.Pixel); f.FormBorderStyle = FormBorderStyle.FixedDialog; f.MaximizeBox = false; f.StartPosition = FormStartPosition.CenterScreen; f.AutoScaleMode = AutoScaleMode.None; f.ClientSize = new Size(620, 400); Stil.Fenster(f); try { f.Icon = Symbol.Get(); } catch (Exception) { }
         Image im = null; try { im = Image.FromStream(new MemoryStream(Convert.FromBase64String(Symbol.Png))); } catch (Exception) { }
-        var p = new Panel(); p.SetBounds(0, 0, 180, 400); p.Paint += delegate(object o, PaintEventArgs e) { using (var b = new LinearGradientBrush(p.ClientRectangle, Color.FromArgb(16, 26, 58), Color.FromArgb(10, 12, 20), 90f)) e.Graphics.FillRectangle(b, p.ClientRectangle); if (im != null) { e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic; e.Graphics.DrawImage(im, 40, 60, 100, 100); } using (var sf = new StringFormat()) using (var ft = new Font("Segoe UI", 22, FontStyle.Bold, GraphicsUnit.Pixel)) using (var b = new SolidBrush(gold)) { sf.Alignment = StringAlignment.Center; e.Graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias; e.Graphics.DrawString("Langblick", ft, b, new RectangleF(0, 176, 180, 34), sf); } }; f.Controls.Add(p); return f;
+        var p = new Panel(); p.SetBounds(0, 0, 180, 400); p.Paint += delegate(object o, PaintEventArgs e) { using (var b = new LinearGradientBrush(p.ClientRectangle, Color.FromArgb(16, 26, 58), Color.FromArgb(10, 12, 20), 90f)) e.Graphics.FillRectangle(b, p.ClientRectangle); if (im != null) { e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic; e.Graphics.DrawImage(im, 40, 60, 100, 100); } using (var sf = new StringFormat()) using (var ft = new Font("Segoe UI", 22, FontStyle.Bold, GraphicsUnit.Pixel)) using (var b = new SolidBrush(Stil.Akzent)) { sf.Alignment = StringAlignment.Center; e.Graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAlias; e.Graphics.DrawString("Langblick", ft, b, new RectangleF(0, 176, 180, 34), sf); } }; f.Controls.Add(p); return f;
     }
     public static Form InstallForm(bool quick)
     {

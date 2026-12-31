@@ -13,11 +13,94 @@ using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
+
+// Zaehlt die Bilder pro Sekunde eines Spiels. Windows meldet jedes ausgegebene Bild selbst (Ereignisse von DXGI und Direct3D 9),
+// hier wird nur mitgelesen: Das Spiel wird weder veraendert noch angefasst. Laeuft im Messdienst und nur solange ein Spiel laeuft.
+static class Bildzaehler
+{
+    const string Name = "Langblick FPS"; static readonly Guid Dxgi = new Guid("CA11C036-0102-4A2D-A6AD-F03CFED5D3C9"), D9 = new Guid("783ACA0A-790E-4D7F-8451-AA850511C6B9");
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)] delegate void Ruf(IntPtr rec);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern int StartTraceW(out ulong h, string name, IntPtr p);
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern int ControlTraceW(ulong h, string name, IntPtr p, uint code);
+    [DllImport("advapi32.dll")] static extern int EnableTraceEx2(ulong h, ref Guid g, uint code, byte level, ulong any, ulong all, uint wait, IntPtr p);
+    [DllImport("advapi32.dll", SetLastError = true)] static extern ulong OpenTraceW(IntPtr log);
+    [DllImport("advapi32.dll")] static extern int ProcessTrace(ulong[] h, uint n, IntPtr from, IntPtr to);
+    [DllImport("advapi32.dll")] static extern int CloseTrace(ulong h);
+    static readonly Ruf ruf = Bild; static readonly object tor = new object(); static bool an; static DateTime gefragt; static string stand = "aus";
+    static readonly Dictionary<string, Queue<long>> zeiten = new Dictionary<string, Queue<long>>();
+
+    static IntPtr Leer(int n) { IntPtr p = Marshal.AllocHGlobal(n); for (int i = 0; i < n; i++) Marshal.WriteByte(p, i, 0); return p; }
+    static IntPtr Plan()
+    {
+        IntPtr p = Leer(1144); Marshal.WriteInt32(p, 0, 1144); Marshal.WriteInt32(p, 40, 1); Marshal.WriteInt32(p, 44, 0x20000);
+        Marshal.WriteInt32(p, 48, 64); Marshal.WriteInt32(p, 52, 4); Marshal.WriteInt32(p, 56, 32); Marshal.WriteInt32(p, 64, 0x100); Marshal.WriteInt32(p, 68, 1); Marshal.WriteInt32(p, 116, 120); return p;
+    }
+    public static void Stop() { if (IntPtr.Size != 8) return; IntPtr p = Plan(); try { ControlTraceW(0, Name, p, 1); } finally { Marshal.FreeHGlobal(p); } }
+    static int An(ulong h, Guid g, params short[] ids)
+    {
+        IntPtr f = Leer(4 + 2 * ids.Length), d = Leer(16), q = Leer(48);
+        try
+        {
+            Marshal.WriteByte(f, 0, 1); Marshal.WriteInt16(f, 2, (short)ids.Length); for (int i = 0; i < ids.Length; i++) Marshal.WriteInt16(f, 4 + 2 * i, ids[i]);
+            Marshal.WriteInt64(d, 0, f.ToInt64()); Marshal.WriteInt32(d, 8, 4 + 2 * ids.Length); Marshal.WriteInt32(d, 12, unchecked((int)0x80000200)); Marshal.WriteInt32(q, 0, 2); Marshal.WriteIntPtr(q, 32, d); Marshal.WriteInt32(q, 40, 1);
+            int r = EnableTraceEx2(h, ref g, 1, 5, 0, 0, 0, q); return r == 0 ? 0 : EnableTraceEx2(h, ref g, 1, 5, 0, 0, 0, IntPtr.Zero);
+        }
+        finally { Marshal.FreeHGlobal(f); Marshal.FreeHGlobal(d); Marshal.FreeHGlobal(q); }
+    }
+    static void Bild(IntPtr e)
+    {
+        try
+        {
+            int id = (ushort)Marshal.ReadInt16(e, 40); int g = Marshal.ReadInt32(e, 24); bool neun = g == 0x783ACA0A; if (!neun && g != unchecked((int)0xCA11C036) || !(neun ? id == 1 : id == 42 || id == 55)) return;
+            long kette = 0; int n = (ushort)Marshal.ReadInt16(e, 86); IntPtr u = Marshal.ReadIntPtr(e, 96); if (u != IntPtr.Zero && n >= 8) kette = Marshal.ReadInt64(u); if (id == 42 && n >= 12 && (Marshal.ReadInt32(u, 8) & 1) != 0) return; // nur eine Probe, kein Bild
+            Zaehl(Marshal.ReadInt32(e, 12), id, kette, Marshal.ReadInt64(e, 16));
+        }
+        catch (Exception) { }
+    }
+    public static void Zaehl(int pid, int id, long kette, long zeit)
+    {
+        lock (zeiten) { string k = pid + " " + id + " " + kette; Queue<long> q; if (!zeiten.TryGetValue(k, out q)) { if (zeiten.Count > 300) zeiten.Clear(); zeiten[k] = q = new Queue<long>(); } q.Enqueue(zeit); while (q.Count > 2000 || q.Count > 0 && zeit - q.Peek() > 10000000) q.Dequeue(); }
+    }
+    // Eine Zeile je Programm: Nummer und Bilder pro Sekunde
+    public static string Liste(long jetzt)
+    {
+        var best = new Dictionary<int, double>();
+        lock (zeiten) foreach (string k in zeiten.Keys.ToArray())
+        {
+            var a = zeiten[k].ToArray(); if (a.Length == 0 || jetzt - a[a.Length - 1] > 40000000) { zeiten.Remove(k); continue; } if (a.Length < 2 || a[a.Length - 1] <= a[0]) continue;
+            double f = (a.Length - 1) * 10000000.0 / (a[a.Length - 1] - a[0]); int p = int.Parse(k.Split(' ')[0]); double x; if (!best.TryGetValue(p, out x) || f > x) best[p] = f;
+        }
+        return string.Concat(best.Select(delegate(KeyValuePair<int, double> b) { return b.Key + " " + b.Value.ToString("0.0", CultureInfo.InvariantCulture) + "\n"; }).ToArray());
+    }
+    public static string Antwort()
+    {
+        lock (tor) { gefragt = DateTime.UtcNow; if (!an) { an = true; var t = new Thread(Lauf); t.IsBackground = true; t.Start(); } }
+        return "FPS1 " + stand + "\n" + Liste(DateTime.UtcNow.ToFileTimeUtc());
+    }
+    static void Lauf()
+    {
+        IntPtr p = IntPtr.Zero, l = IntPtr.Zero, n = IntPtr.Zero; ulong h = 0;
+        try
+        {
+            if (IntPtr.Size != 8) { stand = "nur mit 64-Bit-Windows"; Thread.Sleep(60000); return; }
+            Stop(); p = Plan(); int r = StartTraceW(out h, Name, p); if (r != 0) { stand = "Start " + r; Thread.Sleep(20000); return; }
+            int a = An(h, Dxgi, 42, 55), b = An(h, D9, 1); if (a != 0 && b != 0) { stand = "Quelle " + a + "/" + b; Thread.Sleep(20000); return; }
+            n = Marshal.StringToHGlobalUni(Name); l = Leer(448); Marshal.WriteIntPtr(l, 8, n); Marshal.WriteInt32(l, 28, 0x10000100); Marshal.WriteIntPtr(l, 424, Marshal.GetFunctionPointerForDelegate(ruf));
+            ulong o = OpenTraceW(l); if (o == ulong.MaxValue) { stand = "Lesen " + Marshal.GetLastWin32Error(); Thread.Sleep(20000); return; } stand = "ok";
+            // Fragt 15 Sekunden lang niemand mehr, ist das Spiel zu Ende: Sitzung beenden, dann kehrt ProcessTrace zurueck
+            var w = new Thread(delegate() { while (true) { Thread.Sleep(2000); lock (tor) if ((DateTime.UtcNow - gefragt).TotalSeconds > 15) break; } Stop(); }); w.IsBackground = true; w.Start();
+            r = ProcessTrace(new[] { o }, 1, IntPtr.Zero, IntPtr.Zero); CloseTrace(o); stand = r == 0 ? "aus" : "Ende " + r; if (r != 0) Thread.Sleep(20000);
+        }
+        catch (Exception e) { stand = e.GetType().Name; Thread.Sleep(20000); }
+        finally { try { if (h != 0) Stop(); } catch (Exception) { } foreach (IntPtr x in new[] { p, l, n }) if (x != IntPtr.Zero) Marshal.FreeHGlobal(x); lock (zeiten) zeiten.Clear(); lock (tor) an = false; }
+    }
+}
 
 static class Messdienst
 {
@@ -57,8 +140,8 @@ static class Messdienst
             {
                 using (var k = l.AcceptTcpClient())
                 {
-                    k.ReceiveTimeout = k.SendTimeout = 2000; var s = k.GetStream(); var buf = new byte[2048]; s.Read(buf, 0, buf.Length); if ((DateTime.Now - at).TotalMilliseconds > 900 || DateTime.Now < at) { text = Json(c, lib); at = DateTime.Now; }
-                    var d = Encoding.UTF8.GetBytes(text); var h = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + d.Length + "\r\nConnection: close\r\n\r\n"); s.Write(h, 0, h.Length); s.Write(d, 0, d.Length);
+                    k.ReceiveTimeout = k.SendTimeout = 2000; var s = k.GetStream(); var buf = new byte[2048]; int got = s.Read(buf, 0, buf.Length); bool fps = Encoding.ASCII.GetString(buf, 0, got).StartsWith("GET /fps "); if (!fps && ((DateTime.Now - at).TotalMilliseconds > 900 || DateTime.Now < at)) { text = Json(c, lib); at = DateTime.Now; }
+                    var d = Encoding.UTF8.GetBytes(fps ? Bildzaehler.Antwort() : text); var h = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " + d.Length + "\r\nConnection: close\r\n\r\n"); s.Write(h, 0, h.Length); s.Write(d, 0, d.Length);
                 }
             }
             catch (IOException) { } catch (SocketException) { Thread.Sleep(200); }
@@ -77,7 +160,7 @@ static class Messdienst
     }
     static void Halt()
     {
-        Run("schtasks.exe", "/end /tn \"" + Task + "\""); foreach (var p in Process.GetProcessesByName("LangblickSensor")) try { p.Kill(); p.WaitForExit(4000); } catch (Exception) { }
+        Run("schtasks.exe", "/end /tn \"" + Task + "\""); foreach (var p in Process.GetProcessesByName("LangblickSensor")) try { p.Kill(); p.WaitForExit(4000); } catch (Exception) { } try { Bildzaehler.Stop(); } catch (Exception) { }
     }
     // 0 = Temperatur da, 2 = laeuft, aber ohne CPU-Wert, 1 = Fehler
     public static int Build()
@@ -115,7 +198,7 @@ static class Messdienst
     {
         try
         {
-            var p = new ProcessStartInfo(exe, build ? "--sensor-einbauen" : "--sensor-weg"); p.UseShellExecute = true; p.Verb = "runas"; using (var r = Process.Start(p)) { if (!r.WaitForExit(90000)) return Sp.T("Das dauert zu lange. Bitte den PC neu starten und noch einmal versuchen.", "This is taking too long. Please restart the PC and try again."); if (r.ExitCode == 0) return ""; if (r.ExitCode == 2) return Sp.T("Der Messdienst l\u00e4uft, bekommt aber keine CPU-Temperatur. Meist fehlt der Treiber PawnIO.", "The sensor service is running but gets no CPU temperature. Usually the PawnIO driver is missing."); return build ? Sp.T("Der Messdienst lie\u00df sich nicht einbauen. Klick unter System auf \u201eDiagnose kopieren\u201c und melde es auf der Projektseite.", "The sensor service could not be installed. Click \u201cCopy diagnostics\u201d under System and report it on the project page.") : Sp.T("Der Messdienst lie\u00df sich nicht ganz entfernen.", "The sensor service could not be removed completely."); }
+            var p = new ProcessStartInfo(exe, build ? "--sensor-einbauen" : "--sensor-weg"); p.UseShellExecute = true; p.Verb = "runas"; using (var r = Process.Start(p)) { if (!r.WaitForExit(90000)) return Sp.T("Das dauert zu lange. Bitte den PC neu starten und noch einmal versuchen.", "This is taking too long. Please restart the PC and try again."); if (r.ExitCode == 0) return ""; if (r.ExitCode == 2) return Sp.T("Der Messdienst l\u00e4uft, bekommt aber keine CPU-Temperatur. Meist fehlt der Treiber PawnIO.", "The sensor service is running but gets no CPU temperature. Usually the PawnIO driver is missing."); return build ? Sp.T("Der Messdienst lie\u00df sich nicht einbauen. Klick unter System auf \u201eFehler melden\u201c und melde es auf der Projektseite.", "The sensor service could not be installed. Click \u201cReport a problem\u201d under System and report it on the project page.") : Sp.T("Der Messdienst lie\u00df sich nicht ganz entfernen.", "The sensor service could not be removed completely."); }
         }
         catch (Win32Exception e) { return e.NativeErrorCode == 1223 ? Sp.T("Ohne deine Erlaubnis bleibt die Temperatur, wie sie war.", "Without your permission the temperature stays as it was.") : e.Message; }
     }

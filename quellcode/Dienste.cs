@@ -24,7 +24,7 @@ using Microsoft.Win32;
 static class Store
 {
     public const string Key = @"Software\Langblick";
-    static readonly string[] Secrets = { "Cloud", "HandyCode", "KalenderAdressen", "MuellAdresse", "DruckerCode" };
+    static readonly string[] Secrets = { "Cloud", "HandyCode", "KalenderAdressen", "MuellAdresse", "DruckerCode", "Postfaecher" };
     public static bool Memory; static readonly Dictionary<string, object> mem = new Dictionary<string, object>(); // nur fuer Tests
     static object Raw(string n) { if (Memory) { object o; lock (mem) return mem.TryGetValue(n, out o) ? o : null; } try { using (var k = Registry.CurrentUser.OpenSubKey(Key)) return k == null ? null : k.GetValue(n); } catch { return null; } }
     static void Put(string n, object v) { if (Memory) { lock (mem) mem[n] = v; return; } try { using (var k = Registry.CurrentUser.CreateSubKey(Key)) k.SetValue(n, v); } catch (Exception e) { Log.Add("Speichern", e); } }
@@ -85,8 +85,8 @@ static class Web
     public static string Get(string url, params string[] headers) { return Send("GET", url, null, headers); }
     public static string Send(string method, string url, string form, params string[] headers)
     {
-        var r = (HttpWebRequest)WebRequest.Create(url); r.Method = method; r.Timeout = 12000; r.ReadWriteTimeout = 12000; r.UserAgent = "Langblick/2.0"; r.AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate;
-        for (int i = 0; i + 1 < headers.Length; i += 2) r.Headers[headers[i]] = headers[i + 1];
+        var r = (HttpWebRequest)WebRequest.Create(url); r.Method = method; r.Timeout = 12000; r.ReadWriteTimeout = 12000; r.UserAgent = "Langblick/2.0"; r.AutomaticDecompression = DecompressionMethods.GZip;
+        for (int i = 0; i + 1 < headers.Length; i += 2) if (headers[i] == "Accept") r.Accept = headers[i + 1]; else r.Headers[headers[i]] = headers[i + 1];
         if (form != null) { var b = Encoding.UTF8.GetBytes(form); r.ContentType = "application/x-www-form-urlencoded"; r.ContentLength = b.Length; using (var s = r.GetRequestStream()) s.Write(b, 0, b.Length); }
         using (var a = r.GetResponse()) return Body(a);
     }
@@ -254,7 +254,9 @@ static class Calendar2
 
 static class News
 {
-    public const string Default = "https://www.tagesschau.de/index~rss2.xml";
+    static readonly string[][] De = { new[] { "Tagesschau", "https://www.tagesschau.de/index~rss2.xml" }, new[] { "n-tv", "https://www.n-tv.de/rss" }, new[] { "Spiegel", "https://www.spiegel.de/schlagzeilen/index.rss" }, new[] { Sp.T("ORF (\u00d6sterreich)", "ORF (Austria, German)"), "https://rss.orf.at/news.xml" }, new[] { Sp.T("SRF (Schweiz)", "SRF (Switzerland, German)"), "https://www.srf.ch/news/bnf/rss/1646" }, new[] { Sp.T("heise (Technik)", "heise (tech, German)"), "https://www.heise.de/rss/heise-atom.xml" }, new[] { Sp.T("Golem (Technik)", "Golem (tech, German)"), "https://rss.golem.de/rss.php?feed=RSS2.0" }, new[] { Sp.T("kicker (Sport)", "kicker (sports, German)"), "https://newsfeed.kicker.de/news/aktuell" } };
+    static readonly string[][] Eng = { new[] { Sp.T("Sky News (Englisch)", "Sky News (UK)"), "https://feeds.skynews.com/feeds/rss/home.xml" }, new[] { Sp.T("NPR (USA, Englisch)", "NPR (USA)"), "https://feeds.npr.org/1001/rss.xml" }, new[] { Sp.T("CBS News (USA, Englisch)", "CBS News (USA)"), "https://www.cbsnews.com/latest/rss/main" }, new[] { Sp.T("Engadget (Technik, Englisch)", "Engadget (tech)"), "https://www.engadget.com/rss.xml" }, new[] { Sp.T("ESPN (Sport, Englisch)", "ESPN (sports)"), "https://www.espn.com/espn/rss/news" } };
+    public static readonly string[][] Quellen = Sp.Art != 0 ? Eng.Concat(De).ToArray() : De.Concat(Eng).ToArray(); public static string Default { get { return Quellen[0][1]; } }
     public static volatile List<string[]> Items = new List<string[]>(); public static volatile string Source = "", Error = ""; public static volatile bool Refresh = true;
     public static List<string[]> Parse(string xml, out string source)
     {
@@ -263,7 +265,7 @@ static class News
         {
             if (source == "" && n.LocalName == "title") source = n.InnerText.Trim(); if (n.LocalName != "item" && n.LocalName != "entry") continue; string t = "", w = "";
             foreach (XmlNode c in n.ChildNodes) { if (c.LocalName == "title") t = c.InnerText; if (c.LocalName == "pubDate" || c.LocalName == "updated" || c.LocalName == "date") w = c.InnerText; }
-            t = WebUtility.HtmlDecode(Regex.Replace(t, "<[^>]+>", "")).Trim(); DateTime at; if (t != "" && l.Count < 20) l.Add(new[] { t, DateTime.TryParse(w, CultureInfo.InvariantCulture, DateTimeStyles.None, out at) ? (at.Date == DateTime.Today ? "" : at.ToString(Sp.T("dd.MM. ", "d MMM "))) + at.ToString("HH:mm") + Sp.T(" Uhr", "") : "" });
+            t = WebUtility.HtmlDecode(WebUtility.HtmlDecode(Regex.Replace(t, "<[^>]+>", ""))).Trim(); w = Regex.Replace(Regex.Replace(w, "\\bEST$", "-0500"), "\\bEDT$", "-0400"); DateTime at; if (t != "" && l.Count < 20) l.Add(new[] { t, DateTime.TryParse(w, CultureInfo.InvariantCulture, DateTimeStyles.None, out at) ? (at.Date == DateTime.Today ? "" : at.ToString(Sp.T("dd.MM. ", "d MMM "))) + at.Uhr() + Uhrzeit.Wort : "" });
         }
         return l;
     }
@@ -334,12 +336,12 @@ static class Countdown
     }
     public static List<Count> Active(DateTime now)
     {
-        var l = new List<Count>(); if (TimerEnd > now) l.Add(new Count { Name = TimerName == "" ? "Timer" : TimerName, At = TimerEnd }); var w = WorkEnd(now); if (w > now) l.Add(new Count { Name = Sp.T("Feierabend", "End of work"), At = w });
+        var l = new List<Count>(); if (TimerEnd > now) l.Add(new Count { Name = TimerName == "" ? Sp.T("Timer", "Timer") : TimerName, At = TimerEnd }); var w = WorkEnd(now); if (w > now) l.Add(new Count { Name = Sp.T("Feierabend", "End of work"), At = w });
         var r = new List<Count>(); foreach (var c in Load()) { var t = NextOf(c, now); if (t.Date >= now.Date && (t > now || t.TimeOfDay == TimeSpan.Zero)) r.Add(new Count { Name = c.Name, At = t }); } l.AddRange(r.OrderBy(delegate(Count c) { return c.At; })); return l;
     }
     public static void Tick(DateTime now)
     {
-        if (TimerEnd != DateTime.MinValue && now >= TimerEnd) { TimerEnd = DateTime.MinValue; Alert.Show(Sp.T("Zeit ist um!", "Time's up!"), TimerName == "" ? Sp.T("Dein Timer ist abgelaufen", "Your timer has finished") : TimerName, Color.FromArgb(255, 150, 60), 60); try { System.Media.SystemSounds.Exclamation.Play(); } catch { } }
+        if (TimerEnd != DateTime.MinValue && now >= TimerEnd) { TimerEnd = DateTime.MinValue; Licht.Los(0, TimerName == "" ? Sp.T("Zeit ist um!", "Time's up!") : TimerName, Color.FromArgb(255, 150, 60)); Alert.Show(Sp.T("Zeit ist um!", "Time's up!"), TimerName == "" ? Sp.T("Dein Timer ist abgelaufen", "Your timer has finished") : TimerName, Color.FromArgb(255, 150, 60), 60); try { System.Media.SystemSounds.Exclamation.Play(); } catch { } }
     }
     public static string[] Parts(DateTime at, DateTime now)
     {
@@ -354,8 +356,18 @@ static class Game
 {
     [StructLayout(LayoutKind.Sequential)] struct R { public int L, T, Ri, B; }
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r); [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, out int p); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder b, int n);
-    public static volatile bool Running; public static volatile string Name = ""; public static double Fps = -1; public static readonly Queue<double> Hist = new Queue<double>(); static int pid;
-    static readonly string[] Not = { "explorer", "chrome", "msedge", "firefox", "opera", "brave", "vlc", "wmplayer", "powerpnt", "langblick", "applicationframehost", "lockapp", "searchhost", "shellexperiencehost", "netflix", "spotify", "obs64" };
+    public static volatile bool Running; public static volatile string Name = ""; public static double Fps = -1; public static volatile string Note = "", Stand = ""; public static readonly Queue<double> Hist = new Queue<double>(); static int pid;
+    static readonly string[] Not = { "explorer", "chrome", "msedge", "firefox", "opera", "brave", "vlc", "wmplayer", "powerpnt", "langblick", "applicationframehost", "lockapp", "searchhost", "shellexperiencehost", "netflix", "spotify", "obs64", "claude", "discord", "code", "devenv", "teams", "ms-teams", "slack", "whatsapp", "telegram", "signal", "thunderbird", "outlook", "olk", "winword", "excel", "onenote", "acrobat", "acrord32", "vivaldi", "steam", "steamwebhelper", "epicgameslauncher", "mpc-hc64", "potplayermini64", "plex", "photos", "windowsterminal", "notepad", "anycubicslicernext", "orca-slicer", "bambu-studio", "prusa-slicer", "ultimaker-cura", "photoshop", "blender", "mstsc", "anydesk", "teamviewer", "parsecd", "rustdesk", "kodi", "mpv", "mpvnet", "powerdvd", "potplayer", "mpc-be64", "soffice.bin", "simpress", "virtualboxvm", "vmware", "vmconnect", "vncviewer", "i_view64", "i_view32", "xnview", "xnviewmp", "taskmgr", "systemsettings", "startmenuexperiencehost", "textinputhost", "screenclippinghost", "snippingtool", "galaxyclient", "battle.net", "eadesktop", "ubisoftconnect" };
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h); [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int n);
+    // Ein grossgezogenes Fenster mit normalem Rahmen ist kein Spiel, auch wenn es den ganzen Monitor fuellt. Programme auf Chromium-Basis (Claude, Discord) auch nicht
+    public static bool Fenster(string klasse, bool gross, int stil) { return gross && (stil & 0x40000) != 0 || klasse.StartsWith("Chrome_WidgetWin") || klasse == "MozillaWindowClass" || klasse == "ApplicationFrameWindow" && gross; }
+    // Eigene Wahl, je Zeile ein Programm: was kein Spiel ist, und was auch im normalen Fenster eins ist
+    static string[] keins, eins; public static string Letztes = ""; public static bool LetztesVoll; static string[] Lies(string k) { return Store.S(k, "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries); }
+    static string[] Keins { get { return keins ?? (keins = Lies("KeinSpiel")); } } static string[] Eins { get { return eins ?? (eins = Lies("EinSpiel")); } }
+    public static bool Fest(string n) { n = n.ToLowerInvariant(); return Not.Contains(n) || n.EndsWith(".scr"); } public static bool Kein(string n) { return Fest(n) || Keins.Contains(n.ToLowerInvariant()); } public static bool Immer(string n) { return Eins.Contains(n.ToLowerInvariant()); }
+    // 0 ist kein Spiel, 1 doch ein Spiel, 2 ist ein Spiel, 3 doch kein Spiel: was der Knopf beim letzten Programm anbietet
+    public static int Frage(string n) { n = n.ToLowerInvariant(); return Keins.Contains(n) ? 1 : Eins.Contains(n) ? 3 : LetztesVoll ? 0 : 2; }
+    public static void Umschalten(string n) { if (n == "") return; int f = Frage(n); n = n.ToLowerInvariant(); var k = Keins.ToList(); var e = Eins.ToList(); if (f == 0) k.Add(n); else if (f == 1) k.Remove(n); else if (f == 2) e.Add(n); else e.Remove(n); keins = k.ToArray(); eins = e.ToArray(); Store.SetS("KeinSpiel", string.Join("\n", keins)); Store.SetS("EinSpiel", string.Join("\n", eins)); }
     public static double ReadFps(byte[] m, int want, long tick)
     {
         if (m.Length < 32 || BitConverter.ToUInt32(m, 0) != 0x52545353) return -1; int size = BitConverter.ToInt32(m, 8), off = BitConverter.ToInt32(m, 12), n = BitConverter.ToInt32(m, 16); if (size < 280 || off < 0 || n < 0 || n > 4096) return -1; double best = -1; uint newest = 0;
@@ -365,6 +377,30 @@ static class Game
             if (t1 <= t0 || t1 < newest || unchecked((uint)tick - t1) > 3000) continue; newest = t1; best = 1000.0 * fr / (t1 - t0);
         }
         return best;
+    }
+    // Antwort des eigenen Messdienstes: erste Zeile Zustand, danach je Programm Nummer und Bilder pro Sekunde
+    public static double Own(string t, int pid)
+    {
+        if (!t.StartsWith("FPS1 ")) { Stand = "Messdienst ist zu alt"; Note = Sp.T("Messung neu einbauen", "Reinstall sensors"); return -1; }
+        var z = t.Split('\n'); Stand = z[0].Substring(5); Note = "";
+        foreach (string x in z.Skip(1)) { var w = x.Split(' '); double f; if (w.Length == 2 && w[0] == pid.ToString() && double.TryParse(w[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f)) return f; }
+        return -1;
+    }
+    // "Palworld-Win64-Shipping" wird zu "Palworld"
+    public static string Schoen(string n) { string t = Regex.Replace(n, "([-_. ]?(Win(64|32|GDK)|WinGDK|x64|x86|64bit|Shipping|DX1[12]|Vulkan|Client))+$", "", RegexOptions.IgnoreCase); return t == "" ? n : t; }
+    // Rueckblick nach dem Spielen: zaehlt nur die Zeit im Vordergrund
+    public static double Grad = -1; static int sPid; static string sName = ""; static double sSek, sFps, sMax; static int sZahl; static DateTime sZuletzt;
+    public static void Zaehlen(bool voll, int p, double f)
+    {
+        var n = DateTime.Now; double d = Math.Max(0, Math.Min(5, (n - sZuletzt).TotalSeconds)); sZuletzt = n;
+        if (voll) { if (p != sPid) { sPid = p; sName = Name; sSek = sFps = sMax = 0; sZahl = 0; d = 0; } sSek += d; Jahr.Spiel(sName, d); if (f >= 1) { sFps += f; sZahl++; } sMax = Math.Max(sMax, Grad); return; }
+        if (sPid == 0) return; try { using (var q = Process.GetProcessById(sPid)) if (q.ProcessName == sName) return; } catch (ArgumentException) { } string t = Rueckblick(); sPid = 0;
+        if (t != "" && Store.B("Rueckblick", true) && !Party.Full) Alert.Show(Schoen(sName) + ": " + Dauer(sSek), t, Color.FromArgb(120, 220, 130), 15);
+    }
+    public static string Dauer(double s) { int m = (int)Math.Round(s / 60); return m < 60 ? m + Sp.T(" Minuten", " minutes") : m / 60 + Sp.T(" Std", " h") + (m % 60 == 0 ? "" : " " + m % 60 + Sp.T(" Min", " min")); }
+    static string Rueckblick()
+    {
+        if (sSek < 300) return ""; var l = new List<string>(); if (sZahl > 30) l.Add(Sp.T("im Schnitt ", "average ") + (sFps / sZahl).ToString("0") + " FPS"); if (sMax > 0) l.Add(Sp.T("Grafikkarte h\u00f6chstens ", "graphics card up to ") + Mass.Pc(sMax)); string t = string.Join(", ", l.ToArray()); return t == "" ? Sp.T("Gut gespielt!", "Well played!") : char.ToUpper(t[0]) + t.Substring(1);
     }
     public static void Loop()
     {
@@ -376,11 +412,12 @@ static class Game
                 {
                     var cn = new StringBuilder(64); GetClassName(h, cn, 64); string c = cn.ToString(); GetWindowThreadProcessId(h, out p);
                     foreach (var s in System.Windows.Forms.Screen.AllScreens) { var b = s.Bounds; if (r.L <= b.Left && r.T <= b.Top && r.Ri >= b.Right && r.B >= b.Bottom) full = true; }
-                    if (full && (c == "WorkerW" || c == "Progman" || c == "Shell_TrayWnd")) full = false; if (full) using (var pr = Process.GetProcessById(p)) { string n = pr.ProcessName; if (Not.Contains(n.ToLowerInvariant())) full = false; else Name = n; }
+                    if (full && (c == "WorkerW" || c == "Progman" || c == "Shell_TrayWnd" || Fenster(c, IsZoomed(h), GetWindowLong(h, -16)))) full = false; if (p > 0 && c != "WorkerW" && c != "Progman" && c != "Shell_TrayWnd") using (var pr = Process.GetProcessById(p)) { string n = pr.ProcessName; if (!Fest(n)) { Letztes = n; LetztesVoll = full; } if (Kein(n)) full = false; else if (Immer(n)) full = true; if (full) Name = n; }
                 }
                 Running = full; if (full) pid = p; double f = -1;
                 try { using (var mm = MemoryMappedFile.OpenExisting("RTSSSharedMemoryV2", MemoryMappedFileRights.Read)) using (var v = mm.CreateViewStream(0, 0, MemoryMappedFileAccess.Read)) using (var ms = new MemoryStream()) { v.CopyTo(ms); f = ReadFps(ms.ToArray(), full ? p : 0, Environment.TickCount); } } catch (FileNotFoundException) { }
-                Fps = f; if (f >= 0) lock (Hist) Stats.Push(Hist, f);
+                if (f < 0 && full) try { f = Own(Net.Http("GET", "http://127.0.0.1:" + Messdienst.Port + "/fps"), p); } catch (System.Net.WebException) { Stand = "kein Messdienst"; Note = Messdienst.Installed ? Sp.T("Messung antwortet nicht", "Sensors not responding") : Sp.T("Messung fehlt noch", "Sensors not installed"); }
+                Zaehlen(full, p, f); Fps = f; if (f >= 0) lock (Hist) Stats.Push(Hist, f);
             }
             catch (Exception e) { Running = false; Log.Add("Spiele", e); }
             Thread.Sleep(1000);
@@ -418,7 +455,7 @@ static class Phone
             var a = new Dictionary<string, string>(); foreach (string p in qs.Split('&')) { int e = p.IndexOf('='); if (e > 0) a[p.Substring(0, e)] = Uri.UnescapeDataString(p.Substring(e + 1).Replace('+', ' ')); } Func<string, string> A = delegate(string k) { string v; return a.TryGetValue(k, out v) ? v : ""; }; string cmd = path.Substring(pre.Length); int num; Seen = DateTime.Now;
             if (cmd == "") { type = "text/html; charset=utf-8"; text = Page(); }
             else if (cmd == "akku") { if (int.TryParse(Regex.Match(A("wert"), "\\d+").Value, out num) && num <= 100) Battery = num; string l = A("laedt").ToLowerInvariant(); if (l != "") Charging = l == "1" || l == "ja" || l == "true" || l == "an" || l == "on"; }
-            else if (cmd == "meldung") { string t = Cut(A("titel"), 60), m = Cut(A("text"), 160); if (t + m != "") Alert.Show(t == "" ? Sp.T("Nachricht", "Message") : t, m, Color.FromArgb(90, 170, 255), 15); }
+            else if (cmd == "meldung") { string t = Cut(A("titel"), 60), m = Cut(A("text"), 160); if (t + m != "") Licht.Los(2, t == "" ? Sp.T("Nachricht", "Message") : t, Color.FromArgb(90, 170, 255)); if (t + m != "") Alert.Show(t == "" ? Sp.T("Nachricht", "Message") : t, m, Color.FromArgb(90, 170, 255), 15); }
             else if (cmd == "timer") { if (int.TryParse(A("min"), out num) && num >= 0 && num <= 1440) { Countdown.TimerName = Cut(A("name"), 40); Countdown.TimerEnd = num == 0 ? DateTime.MinValue : DateTime.Now.AddMinutes(num); } }
             else if (cmd == "bild" && q[0] == "POST")
             {
